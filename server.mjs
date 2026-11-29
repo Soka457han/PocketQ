@@ -1,7 +1,7 @@
 // server.mjs - the PocketQ website, on your own machine.
 //
 //   node server.mjs            http://localhost:5173  (kid's chat + the vault, read from the chain)
-//   node server.mjs --parent   also lets the page sign mom's commands with parent.env. DEMO ONLY: it puts the
+//   node server.mjs --parent   also lets the page sign the parent's commands with parent.env. DEMO ONLY: it puts the
 //                              parent key on the same machine as the agent, which the real design avoids.
 //
 // The public site runs the same API (api.mjs) as Vercel functions; see api/ and vercel.json.
@@ -17,7 +17,7 @@ const PAGE = new URL("web/index.html", import.meta.url);
 let busy = false; // one chain action at a time keeps the story (and the agent's nonce) in order
 
 // Only this page may call the API: the browser must be on localhost, and a POST must be same-origin JSON.
-// Without this, any website you visit could make your agent spend test QOR (or, with --parent, sign as mom).
+// Without this, any website you visit could make your agent spend test QOR (or, with --parent, sign as the parent).
 function allowed(req) {
   const host = req.headers.host ?? "";
   if (host !== `localhost:${PORT}` && host !== `${HOST}:${PORT}`) return false;
@@ -50,6 +50,6 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`PocketQ website: http://localhost:${PORT}`);
-  console.log(PARENT ? "Parent mode ON: the page can sign mom's commands with parent.env (demo only)." : "Parent mode off: mom's buttons show the CLI command to run instead.");
+  console.log(PARENT ? "Parent mode ON: the page can sign the parent's commands with parent.env (demo only)." : "Parent mode off: the parent's buttons show the CLI command to run instead.");
   if (!llmConfigured()) console.log("No LLM configured yet: the chat needs LLM_API_KEY, LLM_MODEL and LLM_BASE_URL in .env.");
 });

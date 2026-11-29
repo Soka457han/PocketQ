@@ -2,7 +2,7 @@
 //
 //   GET  /api/state   the vault and the agent's on-chain rules, read live (no keys needed)
 //   POST /api/chat    {text, jailbroken, history} -> one JSON line per step: tool call, chain result, reply
-//   POST /api/parent  {op, shop, qor} -> mom's signed command (only when parent mode is on, i.e. locally)
+//   POST /api/parent  {op, shop, qor} -> the parent's signed command (only when parent mode is on, i.e. locally)
 //
 // The chat is stateless: the page sends the last few turns as `history`, so any server instance can answer.
 import { vaultStatus, chainRules, parentCommand, agentBalance, OPS, shops } from "./pocketq.mjs";
@@ -82,7 +82,7 @@ export async function handleParent(req, res, { parentMode }) {
   if (shop != null && !Object.keys(shops()).includes(shop)) return json(res, 400, { error: `unknown shop ${shop}` });
   if (qor != null && !/^\d+(\.\d{1,6})?$/.test(String(qor))) return json(res, 400, { error: "bad amount" });
   if (!parentMode) {
-    return json(res, 403, { error: "Mom's key isn't on this machine.", hint: `node pocketq.mjs sign ${op}${shop ? " " + shop : ""}${qor ? " " + qor : ""}  then  node pocketq.mjs relay commands/<file>.json` });
+    return json(res, 403, { error: "The parent's key isn't on this machine.", hint: `node pocketq.mjs sign ${op}${shop ? " " + shop : ""}${qor ? " " + qor : ""}  then  node pocketq.mjs relay commands/<file>.json` });
   }
   try { return json(res, 200, await parentCommand(op, shop, qor)); }
   catch (e) { return json(res, 502, { ok: false, reason: chainDown(e) ? "The testnet isn't responding right now." : errText(e) }); }

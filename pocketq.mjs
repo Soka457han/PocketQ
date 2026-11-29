@@ -215,7 +215,7 @@ export async function openAgentWindow() {
   return res;
 }
 
-/** Mom's signed command, relayed from the agent's own account through its scoped window. Anyone may relay. */
+/** The parent's signed command, relayed from the agent's own account through its scoped window. Anyone may relay. */
 async function relayViaWindow(data, preflight) {
   const g = await gas(), vault = vaultAddress();
   if (preflight) {
@@ -235,7 +235,7 @@ async function relayViaWindow(data, preflight) {
 
 export async function relay(cmd, opts = {}) {
   const data = encodeFunctionData({ abi: abi(), functionName: "command", args: [OPS.indexOf(cmd.op), cmd.target, BigInt(cmd.amount), cmd.signature] });
-  // Prefer the agent's own scoped window; without one, relay through the linked key on mom's account.
+  // Prefer the agent's own scoped window; without one, relay through the linked key on the parent's account.
   const w = await agentWindow().catch(() => null);
   if (w?.found && w.live && Number(w.remainingTxs) > 0) return relayViaWindow(data, opts.preflight);
   return { ...(await agentEvm({ to: vaultAddress(), data, gasLimit: 1_200_000, label: `relay ${cmd.op}`, ...opts })), via: "linked key" };

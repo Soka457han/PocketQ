@@ -1,4 +1,4 @@
-// Vercel function: POST /api/parent. Mom's key is never on the public site, so this always
+// Vercel function: POST /api/parent. The parent's key is never on the public site, so this always
 // answers with the command she would run on her own device.
 import { handleParent, json, sameOriginPost, errText } from "../dist/api.bundle.mjs"; // built by `npm run bundle` (see vercel.json)
 
