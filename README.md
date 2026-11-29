@@ -20,7 +20,7 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 No tokens, no wallet, no keys. You need Node.js 22 or newer.
 
 ```sh
-git clone <this repo> && cd pocketq
+git clone https://github.com/Soka457han/PocketQ.git && cd PocketQ
 npm install
 npm test                  # compiles the contract, runs all 23 tests locally
 node pocketq.mjs status   # reads the live vault and the agent's on-chain rules
