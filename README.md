@@ -10,7 +10,8 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 |---|---|
 | **Project page** | [build.qorechain.io/p/pocketq](https://build.qorechain.io/p/pocketq) |
 | **Demo video** | linked on the project page |
-| **Website** | `npm run web`, then open http://localhost:5173 (runs on your machine, reads the live testnet) |
+| **Live app** | **[pocketq-two.vercel.app](https://pocketq-two.vercel.app)**: the kid's chat with the real agent and mom's vault, read live from the testnet |
+| **Run it locally** | `npm run web`, then open http://localhost:5173 |
 | **Vault** | PocketVault `0x1b6bb5b68447b5320fe647f27519777440659012` on qorechain-diana |
 | **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
 | **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
@@ -18,7 +19,9 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 
 ## Try it in two minutes
 
-No tokens, no wallet, no keys. You need Node.js 22 or newer.
+The fastest way is the [live app](https://pocketq-two.vercel.app): press **Play demo** or chat as the kid. Every purchase and refusal there is a real testnet transaction.
+
+To check the code itself you need no tokens, wallet or keys, only Node.js 22 or newer.
 
 ```sh
 git clone https://github.com/Soka457han/PocketQ.git && cd PocketQ
@@ -229,6 +232,7 @@ node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 - Testnet only. QoreChain's PQC precompiles are active on testnet and need a governance upgrade for mainnet.
 - The agent's scoped window lasts about 30 minutes and 4 transactions. When it's closed, mom's commands are relayed through the agent's linked key instead.
 - The daily allowance resets at 00:00 UTC.
+- On the live app every visitor shares the agent's fees, so the chat pauses when its account drops below 1 QOR, and the daily allowance is 0.3 QOR. Mom's key is never online there: her buttons show the command she would run on her own device.
 - Every agent action costs the agent's account a fee, refusals included. Normal mode dry-runs vault calls first; jailbroken mode doesn't, on purpose.
 - The testnet RPC was briefly unreachable several times during development. The website then shows "testnet not responding" and retries every 20 seconds.
 
