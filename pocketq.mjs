@@ -68,9 +68,14 @@ const artifact = () => {
   if (!existsSync(ARTIFACT)) throw new Error('contract not compiled yet: run "npm run build" (or "npm test") first');
   return JSON.parse(readFileSync(ARTIFACT, "utf8"));
 };
-export const abi = () => artifact().abi;
+// abi.json is the committed copy of the compiled ABI, for hosts that don't compile (the Vercel site).
+// test/abi.test.mjs fails if it drifts from the contract.
+const ABI_FILE = new URL("abi.json", ROOT);
+export const abi = () => (existsSync(ARTIFACT) ? artifact().abi : JSON.parse(readFileSync(ABI_FILE, "utf8")));
 
 const readEnv = (file = AGENT_ENV) => {
+  // A host with no key files (the Vercel site) passes the agent's keys as environment variables.
+  if (!existsSync(file) && file === AGENT_ENV && process.env.AGENT_ED25519_KEY) return process.env;
   if (!existsSync(file)) throw new Error(`missing ${file}: run "node pocketq.mjs init" first`);
   return Object.fromEntries(readFileSync(file, "utf8").split("\n").filter((l) => /^[A-Z0-9_]+=/.test(l))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim().replace(/^"(.*)"$/, "$1")]));
@@ -253,6 +258,12 @@ async function signCommand(secretKey, op, target, qor, forged) {
   const file = new URL(`commands/${nonce}-${op}${forged ? "-forged" : ""}.json`, ROOT);
   writeFileSync(file, JSON.stringify(cmd, null, 2));
   return { cmd, file: file.pathname.replace(/^\/([A-Za-z]:)/, "$1") };
+}
+
+/** The agent's own account balance in QOR (it pays every fee). */
+export async function agentBalance() {
+  const b = await getJson(`/cosmos/bank/v1beta1/balances/${(await gas()).cosmos}`);
+  return Number(b?.balances?.find((x) => x.denom === "uqor")?.amount ?? 0) / 1e6;
 }
 
 export async function vaultStatus() {

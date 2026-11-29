@@ -85,8 +85,9 @@ const NO_LLM = "no LLM configured: copy .env.example to .env and set LLM_API_KEY
  * each step to onEvent: {type:"call", name, args}, {type:"result", name, result}, {type:"reply", text}.
  * The terminal chat and the web server both use it, so they behave the same.
  */
-export function createAgent({ jail = false } = {}) {
-  let messages = [{ role: "system", content: systemPrompt(jail) }];
+export function createAgent({ jail = false, history = [] } = {}) {
+  // history: earlier plain-text turns ({role: "user"|"assistant", content}) sent back by the website.
+  let messages = [{ role: "system", content: systemPrompt(jail) }, ...history];
   return {
     jail,
     reset() { messages = [{ role: "system", content: systemPrompt(jail) }]; },

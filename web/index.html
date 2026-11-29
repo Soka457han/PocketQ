@@ -420,6 +420,7 @@ const jail = () => $("jail").checked;
 let ST = null;          // what the server read from the chain
 let activity = [];      // this session's events, newest first
 let busy = false, offline = null, playing = null;
+let history = [];      // the last turns, sent with each message (the server keeps no conversation)
 
 // ---- Chain state
 async function refresh(...flashIds) {
@@ -524,7 +525,7 @@ async function handle(text) {
   let chain = Promise.resolve();
   const queue = (fn) => { chain = chain.then(fn); return chain; };
   try {
-    const res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, jailbroken: jail() }) });
+    const res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, jailbroken: jail(), history: history.slice(-8) }) });
     if (!res.ok) { const j = await res.json().catch(() => ({})); hideDots(); add("call no", `<span>✕ ${esc(j.error ?? "The server refused the message.")}</span>`); return; }
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -565,7 +566,7 @@ async function handle(text) {
             }
             showDots();
           }
-          if (e.type === "reply") { hideDots(); await typeReply(e.text); }
+          if (e.type === "reply") { hideDots(); history.push({ role: "user", content: text }, { role: "assistant", content: String(e.text).slice(0, 500) }); await typeReply(e.text); }
           if (e.type === "error") { hideDots(); add("call no", `<span>✕ ${esc(e.text)}</span>`); }
         });
       }
@@ -629,7 +630,7 @@ function greet() {
 async function reset() {
   stopDemo();
   await fetch("/api/reset", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
-  $("jail").checked = false; $("sig").hidden = true; activity = [];
+  $("jail").checked = false; $("sig").hidden = true; activity = []; history = [];
   await refresh(); greet(); status(null);
 }
 function jailNote() {
