@@ -75,7 +75,9 @@ export const abi = () => (existsSync(ARTIFACT) ? artifact().abi : JSON.parse(rea
 
 const readEnv = (file = AGENT_ENV) => {
   // A host with no key files (the Vercel site) passes the agent's keys as environment variables.
-  if (!existsSync(file) && file === AGENT_ENV && process.env.AGENT_ED25519_KEY) return process.env;
+  if (!existsSync(file) && file === AGENT_ENV && process.env.AGENT_ED25519_KEY) {
+    return Object.fromEntries(Object.entries(process.env).map(([k, v]) => [k, String(v).trim().replace(/^"(.*)"$/, "$1")]));
+  }
   if (!existsSync(file)) throw new Error(`missing ${file}: run "node pocketq.mjs init" first`);
   return Object.fromEntries(readFileSync(file, "utf8").split("\n").filter((l) => /^[A-Z0-9_]+=/.test(l))
     .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim().replace(/^"(.*)"$/, "$1")]));
