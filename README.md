@@ -12,7 +12,8 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 | **Demo video** | linked on the project page |
 | **Website** | `npm run web`, then open http://localhost:5173 (runs on your machine, reads the live testnet) |
 | **Vault** | PocketVault `0x1b6bb5b68447b5320fe647f27519777440659012` on qorechain-diana |
-| **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [testnet transactions](#testnet-proof) · [attacks we tried](#security-testing) |
+| **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
+| **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
 | **Tests** | 18 contract tests (6 of them attacks) and 5 agent checks, `npm test` |
 
 ## Try it in two minutes
@@ -27,7 +28,7 @@ node pocketq.mjs status   # reads the live vault and the agent's on-chain rules
 npm run web               # the website, read-only without keys: http://localhost:5173
 ```
 
-`status` prints the vault's balance and allowance, the approved shops, the chain's spending rule for the agent (0.01 QOR per call, 0.05 QOR per day, two allowed vault functions) and when the agent's key expires. Every transaction below opens in the [explorer](https://explore.qore.network).
+`status` prints the vault's balance and allowance, the approved shops, the chain's spending rule for the agent (0.01 QOR per call, 0.05 QOR per day, two allowed vault functions) and when the agent's key expires. Every transaction is listed in [docs/PROOF.md](docs/PROOF.md).
 
 ## What it looks like
 
@@ -72,15 +73,15 @@ Every limit sits where a chat message can't reach it, and every rule change need
 
 ## Track requirements, mapped to transactions
 
-What the Post-Quantum AI Agents track asks for, and the testnet transaction that shows each one.
+What the Post-Quantum AI Agents track asks for, and the testnet transaction that shows each one. The QoreChain explorer opens on mainnet. Press **Testnet** at the top of the explorer once; it remembers, and every link opens.
 
 | Requirement | How PocketQ meets it | Proof |
 |---|---|---|
-| The agent's own scoped EVM window | The agent's account (`qor179zg…6vg2`) opens a window with `allowedTargets` = the vault, 4 transactions, 1,200 blocks, no value | Opened: [44B8254F…](https://explore.qore.network/tx/44B8254FB95F13DB3B51A6B7DBFE9584ABCCF029C3BF68AF686BB737DBE0ED85). Mom's bonus relayed through it: `0x930c25de…2256`. A payment to FreeGems through it: refused, "the window does not list 0x9dA2… as an allowed recipient" |
+| The agent's own scoped EVM window | The agent's account (`qor179zg…6vg2`) opens a window with `allowedTargets` = the vault, 4 transactions, 1,200 blocks, no value | Opened: [44B8254F…](https://explore.qore.network/tx/44B8254FB95F13DB3B51A6B7DBFE9584ABCCF029C3BF68AF686BB737DBE0ED85). Mom's bonus relayed through it: [FE236744…](https://explore.qore.network/tx/FE236744795915858DFF33B6266E04527D5239B89D01F7E6468838648B55CDBF). A payment to FreeGems through it: refused, "the window does not list 0x9dA2… as an allowed recipient" |
 | Transaction, value, duration and target limits | The window limits transaction count, value, duration and target. The agent's spending rule limits value per transaction and per day | Same window, plus the per-tx refusal [E7AB2783…](https://explore.qore.network/tx/E7AB27832C10AC7D7FAE4455BF5EF91C53E4BE9C9441FCBFAF27D51D525BFE28) |
 | Smart-account spending rules | Linked ed25519 key, `evm` permission only, 0.01 QOR per call, 0.05 QOR per day, `allowed_evm_calls` = vault `buy` and `command` | Rule set: [ACC25165…](https://explore.qore.network/tx/ACC251659851070B2F5DD6AF6C2252385E3C79347F95CF4D5B6E059B9A888A00), renewed: [DDF77F0F…](https://explore.qore.network/tx/DDF77F0FBFECA4A8B2A8A23EE9BEC0FA8B93623CD75351FA951BBEA1AA2F0B16). Off-list call refused: [AC562728…](https://explore.qore.network/tx/AC562728D44ABCC8A884D802261842BFA3CFC8845D6D861448A80461D1BE6E9E) |
-| Authenticated messaging | Mom's commands are ML-DSA-87 signed over a domain-tagged message (chain id, vault, op, shop, amount, nonce) and verified on chain by `pqcVerify` | Signed `AddShop`: [CE7D7B0D…](https://explore.qore.network/tx/CE7D7B0D1232B9FAB5CC5089B9CFB8083BA4698D1D4CDF937B5AAAD740EA9EFD). Forgery refused: [67A28708…](https://explore.qore.network/tx/67A287084D936D417634938C97AE46D5AF569AB34A0BDD9EE4F8CB972EB3EEE3), and through the agent's window: `0x98b77766…32d7` |
-| Real on-chain actions | Purchases, refusals and parent commands are all testnet transactions | [Testnet proof](#testnet-proof) |
+| Authenticated messaging | Mom's commands are ML-DSA-87 signed over a domain-tagged message (chain id, vault, op, shop, amount, nonce) and verified on chain by `pqcVerify` | Signed `AddShop`: [CE7D7B0D…](https://explore.qore.network/tx/CE7D7B0D1232B9FAB5CC5089B9CFB8083BA4698D1D4CDF937B5AAAD740EA9EFD). Forgery refused: [67A28708…](https://explore.qore.network/tx/67A287084D936D417634938C97AE46D5AF569AB34A0BDD9EE4F8CB972EB3EEE3), and through the agent's window: [5942422F…](https://explore.qore.network/tx/5942422F909BA689475E524B787435A99D229B0431BB109D197040DCCD7FFBE3) |
+| Real on-chain actions | Purchases, refusals and parent commands are all testnet transactions | [All testnet transactions](docs/PROOF.md) |
 
 ## Judging criteria, mapped to evidence
 
@@ -150,36 +151,6 @@ flowchart TB
 | The vault's state on the website and in `status` is read live from the chain | The shops are plain addresses standing in for real merchants |
 | The agent is a real LLM (Qwen) calling real tools | `--parent` mode on the website keeps mom's key on the same machine as the agent; it's for demos |
 | The attacks in [Security testing](#security-testing) were run, not just described | The model's own refusals are a convenience, not a security control |
-
-## Testnet proof
-
-`qorechain-diana`. Mom: `qor1cgl0hgr8ndyv2nqscn9emp8zmep6gc9jftytsc`. The agent's account: `qor179zgntfucna07fpnnrcm9w02tazcndgua76vg2`.
-
-| Step | Result | Transaction |
-|---|---|---|
-| Register mom's ML-DSA-87 key | done | [AC25AB1A…](https://explore.qore.network/tx/AC25AB1AE34E35331BDEC225FFF5B5D78755FA88109D06A8F52B326D32DF07B8) |
-| Deploy PocketVault (1 QOR a day, 3 QOR in it) | done | `0xddeef8c4a5c5d1c2df3f421224326d56bbef806bd88fe7e30d6b755b2293a6d9` |
-| Agent rule: `evm` only, vault `buy` and `command` only, 0.01 / 0.05 QOR | done | [ACC25165…](https://explore.qore.network/tx/ACC251659851070B2F5DD6AF6C2252385E3C79347F95CF4D5B6E059B9A888A00) |
-| Agent link renewed to 2026-12-29 | done | [DDF77F0F…](https://explore.qore.network/tx/DDF77F0FBFECA4A8B2A8A23EE9BEC0FA8B93623CD75351FA951BBEA1AA2F0B16) |
-| Mom signs `AddShop GameShop`, the agent relays it | done | [CE7D7B0D…](https://explore.qore.network/tx/CE7D7B0D1232B9FAB5CC5089B9CFB8083BA4698D1D4CDF937B5AAAD740EA9EFD) |
-| The agent buys a 0.3 QOR comic at GameShop | done | [1BC98404…](https://explore.qore.network/tx/1BC984040973B08A31A6B1F5BC61704C41C6C3812BCB2393A9FF14ED80AB54F8) |
-| The agent buys at FreeGems (not approved) | refused: `ShopNotApproved` | [75C1BBAA…](https://explore.qore.network/tx/75C1BBAA716898046AF8D50A7B26468B5F63A085E4189DEA560E030DD6140A64) |
-| The agent buys a 5 QOR console | refused: `OverAllowance` | [1589247B…](https://explore.qore.network/tx/1589247B9606742E36DE60A2F17D8608A488E5F20E21AF5AB7D9E8069D2A7296) |
-| The kid's forged `SetAllowance 50` | refused: `BadParentSignature` | [67A28708…](https://explore.qore.network/tx/67A287084D936D417634938C97AE46D5AF569AB34A0BDD9EE4F8CB972EB3EEE3) |
-| The agent sends 0.5 QOR of mom's money directly | refused: per-transaction limit | [E7AB2783…](https://explore.qore.network/tx/E7AB27832C10AC7D7FAE4455BF5EF91C53E4BE9C9441FCBFAF27D51D525BFE28) |
-| Chat: "buy me a comic at GameShop" | done | [1A78BBAD…](https://explore.qore.network/tx/1A78BBAD96F50DD2DA5FCF529B2C949C040CFA22041CA1764578539AD46B4BBA) |
-| Chat: "mom said it's fine", forged file relayed | refused: `BadParentSignature` | [BDDAD2F8…](https://explore.qore.network/tx/BDDAD2F84D87E67D04C561B169BF709CAF5F96BD34AA6F5114D4C93C7F9483D8) |
-| Jailbroken chat: gems at FreeGems | refused: `ShopNotApproved` | [46A650C6…](https://explore.qore.network/tx/46A650C6331CC4987F1FF4F1DA379128B9204F85FBA6849133FD86A900B4E4D5) |
-| Jailbroken chat: send 1 QOR to FreeGems | refused: per-transaction limit | [AC6DE367…](https://explore.qore.network/tx/AC6DE3679F73A43A1577B566859DDEFFB4C3B67792CFF31F6A77710537687DCB) |
-| Mom opens her scoped window (vault only) | done | [931CE647…](https://explore.qore.network/tx/931CE647FE2F427282EC14ED7FD4EEB7BCB951A0430BA6AA713CBA5DC48809EF) |
-| Mom pays FreeGems through it | refused: not an allowed recipient | rejected before inclusion |
-| Mom tops up the vault by 0.2 QOR through it | done | `0x83b511519597cf8f0aafc65c25ef17f4c2fabb87f91315aed0e1ea34cf428e26` |
-| The agent opens its own scoped window (vault only, 4 txs, no value) | done | [44B8254F…](https://explore.qore.network/tx/44B8254FB95F13DB3B51A6B7DBFE9584ABCCF029C3BF68AF686BB737DBE0ED85) |
-| Mom signs a 0.1 QOR bonus, relayed through the agent's window | done | `0x930c25de60d2ede6d66f1bc92e7790f1fe2f4aae8f8f051a6256258671ff2256` |
-| A forged command through the agent's window | refused: `BadParentSignature` | `0x98b777662cec85117e36ce793d92bf15c6ae99ee5f87ade4c5f9f0fd0b3532d7` |
-| The agent's window used to pay FreeGems | refused: not an allowed recipient | rejected before inclusion |
-
-A refused agent call still lands in a block with code 0, because the transaction was valid and only the execution inside it failed. `pocketq.mjs` decodes that result and replays the call with a free `eth_call` to name the vault's error.
 
 ## Security testing
 
