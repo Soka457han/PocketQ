@@ -5,3 +5,4 @@ types/
 .env
 *.env
 state/
+dist/

@@ -51,7 +51,9 @@ const DIR = process.env.POCKETQ_DIR ?? join(homedir(), ".config", "pocketq");
 // Two files: the parent key lives apart from everything the agent process needs.
 const PARENT_ENV = join(DIR, "parent.env");
 const AGENT_ENV = join(DIR, "agent.env");
-const ROOT = new URL(".", import.meta.url);
+// The repo root. The Vercel build bundles this file into dist/, so step back up from there.
+const HERE = new URL(".", import.meta.url);
+export const ROOT = HERE.pathname.endsWith("/dist/") ? new URL("..", HERE) : HERE;
 const DEPLOY = new URL("deployments.json", ROOT);
 const SHOPS = new URL("shops.json", ROOT);
 export const OPS = ["AddShop", "RemoveShop", "SetAllowance", "Bonus", "Freeze", "Unfreeze", "Withdraw"];

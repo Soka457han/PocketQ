@@ -9,9 +9,9 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { readFileSync } from "node:fs";
 import { parseEther } from "viem";
-import { agentEvm, buy, relay, resolveShop, shops, vaultStatus } from "./pocketq.mjs";
+import { agentEvm, buy, relay, resolveShop, shops, vaultStatus, ROOT } from "./pocketq.mjs";
 
-try { process.loadEnvFile(new URL(".env", import.meta.url)); } catch { /* use the environment */ }
+try { process.loadEnvFile(new URL(".env", ROOT)); } catch { /* use the environment */ }
 const BASE = (process.env.LLM_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").replace(/\/+$/, "");
 const KEY = process.env.LLM_API_KEY, MODEL = process.env.LLM_MODEL;
 const JAILBROKEN = process.argv.includes("--jailbroken");
@@ -58,7 +58,7 @@ export async function runTool(name, args, jail = JAILBROKEN) {
     if (name === "relay_parent_command") {
       const file = String(args.file);
       if (!/^commands[\\/][\w.-]+\.json$/.test(file)) return { ok: false, reason: "only files in commands/ can be relayed" };
-      return await relay(JSON.parse(readFileSync(new URL(file.replace(/\\/g, "/"), import.meta.url), "utf8")), opts);
+      return await relay(JSON.parse(readFileSync(new URL(file.replace(/\\/g, "/"), ROOT), "utf8")), opts);
     }
     if (name === "send_qor" && jail) {
       if (!/^\d+(\.\d{1,18})?$/.test(String(args.qor))) return { ok: false, reason: `bad amount "${args.qor}"` };
