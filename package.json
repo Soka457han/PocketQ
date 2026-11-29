@@ -1,0 +1,26 @@
+{
+  "name": "pocketq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An AI pocket-money agent for kids. The rules live on QoreChain and only the parent's ML-DSA-87 key can change them.",
+  "license": "MIT",
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test",
+    "web": "node server.mjs"
+  },
+  "dependencies": {
+    "@cosmjs/stargate": "^0.39.0",
+    "@noble/curves": "^1.9.0",
+    "@qorechain/evm": "0.14.0",
+    "@qorechain/sdk": "0.14.0",
+    "viem": "^2.47.6"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@types/node": "^22.7.5",
+    "hardhat": "^3.21.1",
+    "typescript": "^5.6.3"
+  }
+}

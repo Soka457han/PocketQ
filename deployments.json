@@ -1,0 +1,6 @@
+{
+  "network": "qorechain-diana",
+  "vault": "0x1b6bb5b68447b5320fe647f27519777440659012",
+  "parent": "0xC23eFBA0679b48c54c10c4cb9D84e2DE43A460B2",
+  "deployTx": "0xddeef8c4a5c5d1c2df3f421224326d56bbef806bd88fe7e30d6b755b2293a6d9"
+}
