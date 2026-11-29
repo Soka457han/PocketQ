@@ -189,7 +189,7 @@ export async function agentEvm({ to, data = "0x", value = 0n, gasLimit = 300_000
 const show = (r, what) => {
   const via = r.via ? ` (via ${r.via})` : "";
   console.log(r.ok ? `  ${what}: DONE${via}` : `  ${what}: REFUSED BY THE CHAIN${via}: ${r.reason}`);
-  if (r.tx) console.log(`      ${EXPLORER}${r.tx}`);
+  if (r.tx) console.log(r.tx.startsWith("0x") ? `      EVM tx ${r.tx}` : `      ${EXPLORER}${r.tx}`);
   if (!r.ok) process.exitCode = 1;
   return r;
 };

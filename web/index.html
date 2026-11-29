@@ -509,7 +509,8 @@ async function typeReply(text) {
 let dots = null;
 const showDots = () => { if (!dots) dots = add("typing", "<span></span><span></span><span></span>"); };
 const hideDots = () => { dots?.remove(); dots = null; };
-const txLink = (tx) => (tx ? `<a href="${EXP}${tx}" target="_blank" rel="noopener">view the transaction ↗</a>` : "");
+// The explorer looks up native hashes only; an EVM hash (0x…) is shown as text.
+const txLink = (tx) => (!tx ? "" : String(tx).startsWith("0x") ? `<span>EVM tx ${esc(String(tx).slice(0, 10))}…${esc(String(tx).slice(-4))}</span>` : `<a href="${EXP}${tx}" target="_blank" rel="noopener">view the transaction ↗</a>`);
 
 function callLine(name, a) {
   if (name === "get_status") return "› get_status()";

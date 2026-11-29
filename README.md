@@ -15,7 +15,7 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 | **Vault** | PocketVault `0x1b6bb5b68447b5320fe647f27519777440659012` on qorechain-diana |
 | **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
 | **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
-| **Tests** | 18 contract tests (6 of them attacks) and 5 agent checks, `npm test` |
+| **Tests** | 18 contract tests (6 of them attacks), 5 agent checks and an ABI check, `npm test` |
 
 ## Try it in two minutes
 
@@ -26,7 +26,7 @@ To check the code itself you need no tokens, wallet or keys, only Node.js 22 or 
 ```sh
 git clone https://github.com/Soka457han/PocketQ.git && cd PocketQ
 npm install
-npm test                  # compiles the contract, runs all 23 tests locally
+npm test                  # compiles the contract, runs all 24 tests locally
 node pocketq.mjs status   # reads the live vault and the agent's on-chain rules
 npm run web               # the website, read-only without keys: http://localhost:5173
 ```

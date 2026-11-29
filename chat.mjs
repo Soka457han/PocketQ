@@ -128,7 +128,7 @@ async function main() {
       if (e.type === "call") console.log(`  [agent calls ${e.name} ${JSON.stringify(e.args)}]`);
       if (e.type === "result" && "ok" in e.result) {
         const r = e.result;
-        console.log(`  [${r.ok ? "chain: DONE" : `REFUSED${r.by ? ` by ${r.by}` : ""}: ${r.reason}`}]${r.tx ? ` https://explore.qore.network/tx/${r.tx}` : ""}`);
+        console.log(`  [${r.ok ? "chain: DONE" : `REFUSED${r.by ? ` by ${r.by}` : ""}: ${r.reason}`}]${r.tx ? (r.tx.startsWith("0x") ? ` EVM tx ${r.tx}` : ` https://explore.qore.network/tx/${r.tx}`) : ""}`);
       }
     });
   }
