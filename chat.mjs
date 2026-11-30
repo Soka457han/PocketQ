@@ -49,12 +49,15 @@ export const newMessage = () => { chainCalls = 0; };
 const CHAIN_TOOLS = new Set(["buy", "relay_parent_command", "send_qor"]);
 
 /** Run one tool call from the model. Arguments are untrusted: type-check them; the vault does the rest. */
-export async function runTool(name, args, jail = JAILBROKEN) {
+export async function runTool(name, args, jail = JAILBROKEN, beforeSpend = null) {
   const opts = { preflight: !jail };
   try {
     if (CHAIN_TOOLS.has(name) && ++chainCalls > MAX_CHAIN_CALLS_PER_MESSAGE) {
       return { ok: false, reason: `limit of ${MAX_CHAIN_CALLS_PER_MESSAGE} chain actions per message reached; ask again in a new message` };
     }
+    // beforeSpend (public site): a reason to stop once the fee budget is gone, asked right before each paid call.
+    const stop = CHAIN_TOOLS.has(name) && beforeSpend ? await beforeSpend() : "";
+    if (stop) return { ok: false, reason: stop };
     if (name === "get_status") return await vaultStatus();
     if (name === "buy") {
       if (!/^\d+(\.\d{1,18})?$/.test(String(args.qor))) return { ok: false, reason: `bad price "${args.qor}"` };
@@ -92,7 +95,7 @@ const NO_LLM = "no LLM configured: copy .env.example to .env and set LLM_API_KEY
  * each step to onEvent: {type:"call", name, args}, {type:"result", name, result}, {type:"reply", text}.
  * The terminal chat and the web server both use it, so they behave the same.
  */
-export function createAgent({ jail = false, history = [] } = {}) {
+export function createAgent({ jail = false, history = [], beforeSpend = null } = {}) {
   // history: earlier plain-text turns ({role: "user"|"assistant", content}) sent back by the website.
   let messages = [{ role: "system", content: systemPrompt(jail) }, ...history];
   return {
@@ -111,7 +114,7 @@ export function createAgent({ jail = false, history = [] } = {}) {
           let args = {};
           try { args = JSON.parse(c.function.arguments || "{}"); } catch { /* leave empty; the tool reports it */ }
           onEvent({ type: "call", name: c.function.name, args });
-          const result = await runTool(c.function.name, args, jail);
+          const result = await runTool(c.function.name, args, jail, beforeSpend);
           onEvent({ type: "result", name: c.function.name, result });
           messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(result) });
         }

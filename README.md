@@ -167,7 +167,13 @@ flowchart LR
 
 ## Security testing
 
-We tried to break it ourselves, on the testnet, on a local chain and through the chat.
+We tried to break it ourselves, on the testnet, on a local chain and through the chat. Then we ran a separate source-only [security audit](docs/SECURITY_AUDIT.md) of the whole repository (1 December, commit `07a25d7`). It was run by AI agents (Claude Code): five reviewers each took a slice of the code, a coverage check looked for parts nobody reviewed, and a fresh verifier tried to disprove every candidate before it was kept.
+
+- **What holds:** the vault's ML-DSA-87 check binds chain, vault, op, target, amount, key and nonce, and fails closed. Purchases stay inside the approved shops and the daily allowance, and phones can't withdraw or change the allowance. The website resists cross-site and DNS-rebinding requests, and no secret is in the repository or its history.
+- **Confirmed vulnerabilities:** none. The audit machine had no sandbox to run code, so nothing could be confirmed by a test. It found two leads:
+  - **Removing a stolen phone doesn't remove keys it already added.** Any phone may add phones, so a thief who adds a key first keeps that key after the stolen phone is removed. The master key still controls the money, because only it can set the allowance to 0 or withdraw.
+  - **Fixed: on the live site, the 1 QOR gas floor was checked once per message.** Many simultaneous jailbroken chats could have drained the demo's gas wallet below the reserve that keeps a paused vault resumable. The floor is now checked right before every paid action, and an unreadable balance refuses instead of letting the action through (`api.mjs`, `chat.mjs`, tested in `test/chat.test.mjs`). Parallel server instances can still overshoot by a few fees, since nothing reserves them in advance.
+- **Hardening notes:** a Content-Security-Policy header, a longer PIN, a public ntfy topic that anyone can also post to, and a few smaller items. All are listed in the [audit](docs/SECURITY_AUDIT.md).
 
 | Attack | Result | Where |
 |---|---|---|
@@ -203,7 +209,7 @@ We tried to break it ourselves, on the testnet, on a local chain and through the
 | A chat that burns the agent's fees | Normal mode dry-runs vault calls for free, refuses 0 QOR buys, and allows 3 chain actions per message | `test/chat.test.mjs` |
 | Another website driving the local server | Localhost only, `Host` and `Origin` checks, JSON only, 8 KB body limit (48 KB for a phone's signed command) | checked with crafted requests |
 | A visitor misusing the demo parent | The demo website has its own phone key, which the vault never lets withdraw or change the allowance (`MasterKeyOnly`). The server also refuses approving FreeGems and adding or removing phones, and anyone can undo a pause | `test/PocketVault.ts`, testnet dry runs |
-| A lost or stolen phone | Another parent, or the master key, signs `RemovePhone`; the vault stops accepting that key at once (`UnknownKey`) | `test/PocketVault.ts`, testnet |
+| A lost or stolen phone | Another parent, or the master key, signs `RemovePhone`; the vault stops accepting that key at once (`UnknownKey`). Keys that phone added stay active and must be removed one by one, and the master key can set the allowance to 0 or withdraw meanwhile ([audit](docs/SECURITY_AUDIT.md)) | `test/PocketVault.ts`, testnet |
 | Adding a phone key nobody controls | `AddPhone` needs the new key's own signature over a join message (`BadPhone`) | `test/PocketVault.ts` |
 | A stranger's key on the parent page | Each relayed command is dry-run first, so the vault refuses a key it doesn't know before any fee is paid (`UnknownKey`) | checked on the testnet with a random key |
 
@@ -259,6 +265,7 @@ node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 **Parents**
 - The phone page is a web page with its own ML-DSA-87 key in the browser. There is no app, and it doesn't use the QoreX wallet yet.
 - Someone who copies the browser's storage can guess a PIN offline. A passkey is stronger.
+- Removing a phone doesn't remove phones it added, and there is no "remove all phones" for the master key yet.
 - Alerts use a public ntfy topic, shown on the demo's parent page, so anyone can read them. A real family would keep the topic private or use an ntfy access token.
 - There's no purchase history. The testnet RPC doesn't return the vault's events, so the website's activity list covers only the current visit, and the alerts cover the rest.
 

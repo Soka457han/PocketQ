@@ -29,9 +29,13 @@ const DEMO_OPS = ["Freeze", "Unfreeze", "Bonus", "AddShop", "RemoveShop"];
 const DEMO_SHOPS = ["GameShop", "BookShop"];
 
 // Resume keeps a reserve below the floor, so a visitor who pauses the shared vault can't leave it stuck.
+// Returns why a paid action must not run, or "" when it may. An unreadable balance refuses (fails closed).
+// shortcut: checked right before each paid action but not reserved atomically, so parallel Vercel instances can
+// still overshoot by a few fees; add a shared fee reservation if strangers start racing it.
 async function outOfGas(op) {
   const left = await agentBalance().catch(() => null);
-  return left !== null && left < (op === "Unfreeze" ? 0.2 : PUBLIC_MIN_GAS_QOR);
+  if (left === null) return "The testnet isn't responding right now. Try again in a minute.";
+  return left < (op === "Unfreeze" ? 0.2 : PUBLIC_MIN_GAS_QOR) ? NO_GAS : "";
 }
 const NO_GAS = "The demo's fee budget is used up for today. Run PocketQ yourself from the GitHub repo, or try again later.";
 
@@ -99,14 +103,16 @@ export async function handleChat(req, res, { publicSite }) {
   const { text, jailbroken, history, note } = await readJson(req);
   if (typeof text !== "string" || !text.trim()) return json(res, 400, { error: "empty message" });
   if (!llmConfigured()) return json(res, 503, { error: "No LLM configured. Set LLM_API_KEY, LLM_MODEL and LLM_BASE_URL (see .env.example), then restart the server." });
-  if (publicSite && await outOfGas()) return json(res, 503, { error: NO_GAS });
+  const noGas = publicSite && await outOfGas();
+  if (noGas) return json(res, 503, { error: noGas });
   // The kid's "note from my parent" is a file the kid forged (a random ML-DSA-87 key). The page attaches it, so
   // a kid never has to type a file name; the agent relays it and the vault checks the signature.
   const said = text.slice(0, 500) + (note ? "\n[Rafi attached a note that says it is from the parent: commands/1-SetAllowance-forged.json]" : "");
   // Stream each step (tool call, chain result, reply) as one JSON line, as it happens.
   res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
   try {
-    const agent = createAgent({ jail: !!jailbroken, history: cleanHistory(history) });
+    // On the public site the floor is re-checked right before every paid action, not only once per message.
+    const agent = createAgent({ jail: !!jailbroken, history: cleanHistory(history), beforeSpend: publicSite ? () => outOfGas() : null });
     const pending = [];
     let call = null;
     await agent.send(said, (e) => {
@@ -138,7 +144,8 @@ export async function handleParent(req, res, { parentMode }) {
     if (!DEMO_OPS.includes(op)) return json(res, 403, { error: "The demo parent can pause, resume, give a +1 bonus, and approve or remove GameShop and BookShop." });
     if (/Shop$/.test(op) && !DEMO_SHOPS.includes(shop)) return json(res, 403, { error: "FreeGems is the pretend scam shop, so the demo keeps it blocked for the next visitor. In your own family, that choice would be yours." });
     if (op === "Bonus" && String(qor) !== "1") return json(res, 403, { error: "The demo bonus is always 1 QOR." });
-    if (await outOfGas(op)) return json(res, 503, { error: NO_GAS });
+    const noGas = await outOfGas(op);
+    if (noGas) return json(res, 503, { error: noGas });
   }
   try {
     if (parentMode) { const r = await parentCommand(op, shop, qor); await alertCommand(r, op, 0); return json(res, 200, r); }
@@ -161,7 +168,8 @@ export async function handleRelay(req, res, { publicSite }) {
   if (!/^0x([0-9a-fA-F]{5184})?$/.test(String(pubkey))) return json(res, 400, { error: "the public key must be 2,592 bytes of ML-DSA-87" });
   if (!/^0x([0-9a-fA-F]{2}){0,8192}$/.test(String(data))) return json(res, 400, { error: "bad command data" });
   if (!/^0x[0-9a-fA-F]{9254}$/.test(String(signature))) return json(res, 400, { error: "the signature must be 4,627 bytes of ML-DSA-87" });
-  if (publicSite && await outOfGas(op)) return json(res, 503, { error: NO_GAS });
+  const noGas = publicSite && await outOfGas(op);
+  if (noGas) return json(res, 503, { error: noGas });
   // preflight: a wrong signature is refused by a free dry run, so a stranger's bad key costs no fee.
   try {
     const r = await relay({ op, target, amount, nonce, keyId, pubkey, data, signature }, { preflight: true });

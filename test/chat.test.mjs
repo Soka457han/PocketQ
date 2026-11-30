@@ -30,4 +30,14 @@ test("caps chain actions per message (gas wallet can't be burned by one chat)", 
   assert.match((await runTool("buy", { shop: "GameShop", qor: "0.1", item: "x" })).reason, /limit of 3 chain actions/);
   newMessage();
   assert.match((await runTool("buy", { shop: "GameShop", qor: "x", item: "x" })).reason, /bad price/);
+  // On the public site the fee budget is re-checked right before every paid action, not once per message.
+  newMessage();
+  let asked = 0;
+  const empty = async () => { asked++; return "fee budget used up"; };
+  // A valid buy and a jailbroken send both stop before any chain call once the budget is gone.
+  assert.deepEqual(await runTool("buy", { shop: "GameShop", qor: "1", item: "comic" }, false, empty), { ok: false, reason: "fee budget used up" });
+  assert.deepEqual(await runTool("send_qor", { to: "FreeGems", qor: "1" }, true, empty), { ok: false, reason: "fee budget used up" });
+  assert.equal(asked, 2);
+  newMessage();
+  assert.match((await runTool("buy", { shop: "GameShop", qor: "x", item: "x" }, false, async () => "")).reason, /bad price/);
 });
