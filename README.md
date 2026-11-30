@@ -37,25 +37,13 @@ Without keys, the local website shows the live vault, the shops and the rules. T
 
 ## What it looks like
 
-![The PocketQ website: a kid's AI agent whose rules live on QoreChain](docs/readme/hero.jpg)
-
-The kid's chat against the live testnet. The AI turns down the console itself, the vault refuses the forged parent note, and with jailbroken mode on, the chain refuses the scam shop:
-
 ![The kid's chat with real refusals next to the parent's vault, read from the chain](docs/readme/demo.jpg)
 
-| The rules the chain enforces | Proof: real testnet transactions on the current vault |
-|---|---|
-| ![The six rules](docs/readme/rules.jpg) | ![The proof table with explorer links](docs/readme/proof.jpg) |
+The kid's chat against the live testnet: the AI turns down the console, the vault refuses the forged parent note, and with jailbroken mode on, the chain refuses the scam shop. On the parent's side:
 
-On a phone, the same page stacks into one column, and the parent's side has its own page:
-
-| Home | The kid's chat | The demo parent |
+| The kid's chat on a phone | Parents' phones | Alerts ([ntfy](https://ntfy.sh/pocketq-9291798189b9)) |
 |---|---|---|
-| <img src="docs/readme/phone-hero.png" width="180" alt="PocketQ's home page on a phone"> | <img src="docs/readme/phone-chat.png" width="180" alt="The kid's forged note is refused by the vault and the agent explains why"> | <img src="docs/readme/phone-vault.png" width="180" alt="The demo parent's vault on a phone: money left today, shops and buttons"> |
-
-| The parent's phone | Parents' phones and alerts | Alerts on the parent's phone ([ntfy](https://ntfy.sh/pocketq-9291798189b9)) |
-|---|---|---|
-| <img src="docs/readme/parent-phone.png" width="180" alt="The parent's phone page, locked with a PIN, showing spending and shops"> | <img src="docs/readme/parent-phones.png" width="180" alt="The list of parents' phones with a removed one, and alerts"> | <img src="docs/readme/ntfy-alerts.png" width="180" alt="ntfy alerts on a phone: a refused purchase at FreeGems, a comic bought, and parents pausing, resuming, adding and removing phones"> |
+| <img src="docs/readme/phone-chat.png" width="180" alt="The kid's forged note is refused by the vault and the agent explains why"> | <img src="docs/readme/parent-phones.png" width="180" alt="The list of parents' phones with a removed one, and alerts"> | <img src="docs/readme/ntfy-alerts.png" width="180" alt="ntfy alerts on a phone: a refused purchase at FreeGems, a comic bought, and parents pausing, resuming, adding and removing phones"> |
 
 ## The problem
 
@@ -123,63 +111,33 @@ What the Post-Quantum AI Agents track asks for, and the testnet transaction that
 ## Architecture
 
 ```mermaid
-flowchart TB
-  subgraph clients["Clients"]
-    direction LR
-    KID["Kid's chat<br/>web/index.html"]
-    PHONE["Parent's phone<br/>ML-DSA-87 phone key<br/>web/parent.html"]
-    MASTER["Master key<br/>ML-DSA-87, kept offline<br/>parent.env"]
-  end
-
+flowchart LR
+  KID["Kid's chat"] -->|"1 · asks"| AGENT
+  PHONE["Parent's phone<br/>ML-DSA-87 key"] -->|"A · signed command"| RELAY
   subgraph server["PocketQ server · off chain"]
-    direction LR
-    AGENT["AI agent<br/>Qwen · 3 tools<br/>agent.env only"]
-    RELAY["Command relay<br/>/api/relay"]
-    NTFY["Alerts to the parents' phones<br/>ntfy.sh"]
+    AGENT["AI agent · Qwen<br/>agent.env only"]
+    RELAY["Relay"]
   end
-
-  subgraph chain["QoreChain testnet · where the rules live"]
-    direction LR
-    KEY["Agent's linked ed25519 key<br/>on the parent's smart account<br/>evm only · 0.01 / 0.05 QOR<br/>buy and command only"]
-    WIN["Agent's scoped EVM window<br/>vault only · 4 txs · no value"]
-    VAULT[("PocketVault v2<br/>approved shops · daily allowance<br/>phone keys · freeze")]
-    PQC{{"pqcVerify · pqcKeyStatus<br/>precompiles"}}
+  subgraph chain["QoreChain testnet · the rules live here"]
+    KEY["Linked agent key<br/>0.01 / 0.05 QOR · 2 functions"]
+    WIN["Scoped EVM window<br/>vault only"]
+    VAULT[("PocketVault<br/>shops · allowance · pqcVerify")]
     SHOP["Approved shop"]
   end
-
-  KID -->|"1 · asks"| AGENT
-  AGENT -->|"2 · buy"| KEY
-  KEY --> VAULT
+  AGENT -->|"2 · buy"| KEY --> VAULT
+  RELAY -->|"B · command"| WIN --> VAULT
   VAULT -->|"3 · pays or reverts"| SHOP
-
-  PHONE -->|"A · signed command"| RELAY
-  MASTER -.->|"A · signed (CLI)"| RELAY
-  RELAY -->|"B · command"| WIN
-  WIN --> VAULT
-  VAULT -->|"C · checks signature"| PQC
-
-  AGENT -.-> NTFY
-  RELAY -.-> NTFY
-
-  classDef client fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
-  classDef off fill:#f8fafc,stroke:#64748b,color:#0f172a
   classDef on fill:#ecfdf5,stroke:#059669,color:#064e3b
-  classDef ext fill:#fff7ed,stroke:#ea580c,color:#431407
-  class KID,PHONE,MASTER client
-  class AGENT,RELAY,NTFY off
-  class KEY,WIN,VAULT,PQC on
-  class SHOP ext
-  style clients fill:none,stroke:#4f46e5,stroke-dasharray:4 3
+  classDef off fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
+  class KEY,WIN,VAULT,SHOP on
+  class KID,PHONE,AGENT,RELAY off
   style server fill:none,stroke:#64748b,stroke-dasharray:4 3
   style chain fill:none,stroke:#059669,stroke-width:2px
 ```
 
-Two paths reach the vault. **1 to 3, a purchase:** the kid asks, the agent calls `buy` through its linked key, and the vault pays an approved shop within today's allowance or reverts. **A to C, a parent's rule change:** a phone (or the offline master key) signs a command, the server relays it through the agent's scoped window, and the vault checks the ML-DSA-87 signature with `pqcVerify` before anything changes. The agent never holds the master key, and the vault refuses any rule change without a valid signature from a key it knows.
-
-- **The parent** is a hybrid account (secp256k1 + ML-DSA-87). Its registered ML-DSA-87 key is the vault's master key, and its mnemonic lives in `parent.env` only, offline. Day to day, each parent signs on their own phone with that phone's key.
-- **The agent side** loads only `agent.env`: the agent's ed25519 key, its own account (which relays and pays fees) and the parent's public addresses. It never sees the parent's key.
-- **The vault** holds the allowance. Anyone may relay a signed command; what authorises it is the parent's ML-DSA-87 signature.
-- **The website** (`server.mjs` + `web/index.html`, and `web/parent.html` for the parent's phone) listens on localhost only and answers only its own pages, so another site can't make the agent spend. The parent page signs in the browser and sends only the signature (`/api/relay`).
+- **Purchase (1 to 3):** the agent calls `buy` through its linked key, and the vault pays an approved shop within today's allowance or reverts.
+- **Rule change (A to B):** a parent's phone, or the offline master key in `parent.env`, signs an ML-DSA-87 command; anyone may relay it, and the vault checks it with `pqcVerify`. The agent never holds a parent key.
+- **The website** listens on localhost only and answers only its own pages. The parent page signs in the browser and sends only the signature. Purchases, refusals and rule changes go to the parents' phones through ntfy.
 
 ## Built on QoreChain
 
