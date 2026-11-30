@@ -70,6 +70,7 @@ li small { color: var(--mute); }
       <button class="btn" type="submit">Unlock</button>
     </form>
     <p class="small" id="lockMsg" role="alert"></p>
+    <p class="small">Forgot your PIN? Ask the other parent to remove this phone and send you a new set-up link, then tap below.</p>
     <button class="btn ghost" type="button" id="forgetLocked">Remove the code from this phone</button>
   </section>
 
@@ -94,7 +95,8 @@ li small { color: var(--mute); }
       </details>
     </div>
     <div id="protect" class="form" hidden>
-      <p><b>Lock the code on this phone.</b> Then nobody who picks up your phone can use it.</p>
+      <p id="welcome" hidden><b>You've been added as one of Rafi's parents.</b> One step left:</p>
+      <p><b>Lock the code on this phone.</b> Then nobody who picks up your phone can use it. Once it's locked, delete the message the link came in.</p>
       <button class="btn" type="button" id="lockPasskey" hidden>Lock with fingerprint or face</button>
       <form id="lockPin" class="form">
         <label for="pinNew">Or choose a PIN (at least 6 numbers)</label>
@@ -135,7 +137,7 @@ li small { color: var(--mute); }
       <button class="btn ghost" type="submit" data-needs-key disabled>Make a set-up link</button>
     </form>
     <div class="share" id="share" hidden>
-      <p><b>Send this link to the other parent only.</b> They open it once on their phone and lock it there. Anyone with this link can act as a parent until that phone is removed.</p>
+      <p><b>Send this link to the other parent only.</b> They open it once on their phone and lock it there. Ask them to delete the message afterwards: until that phone is removed, anyone with the link can act as a parent.</p>
       <p class="small" id="shareLink"></p>
       <div class="row"><button class="btn" type="button" id="shareBtn">Share the link</button><button class="btn ghost" type="button" id="copyBtn">Copy</button></div>
     </div>

@@ -26,12 +26,14 @@ const DONE = {
   Bonus: "Rafi has 1 QOR extra today.",
   AddShop: "Shop approved. Rafi can buy there now.",
   RemoveShop: "Shop removed. Rafi can't buy there any more.",
-  RemovePhone: "That phone is removed. Its code no longer works.",
+  RemovePhone: "Phone removed. Its code no longer works.",
   AddPhone: "The new phone is added.",
 };
 
 let keys = null, seed = null, pretend = false, ST = null, busy = false, watching = false, last = null;
 const myPhone = () => (keys && ST ? ST.vault.phones.find((p) => p.active && p.fp === fingerprint(keys.publicKey)) : null);
+// This phone's key was on the vault once but a parent removed it.
+const removedMe = () => (keys && ST ? ST.vault.phones.find((p) => !p.active && p.fp === fingerprint(keys.publicKey)) : null);
 
 // ---- Locking the code: a passkey (fingerprint or face, via the WebAuthn PRF extension) or a PIN.
 const enc = new TextEncoder();
@@ -93,19 +95,22 @@ function renderKey() {
   $("noKey").hidden = !!keys || protecting;
   $("hasKey").hidden = !keys || protecting;
   if (keys) {
-    const me = myPhone();
-    $("keyName").textContent = pretend ? "Using a pretend code" : me ? `This is ${me.name} (phone ${me.id})` : "This phone's code";
+    const me = myPhone(), gone = removedMe();
+    $("keyName").textContent = pretend ? "Using a pretend code" : me ? `This is ${me.name} (phone ${me.id})` : gone ? `This was ${gone.name} (phone ${gone.id})` : "This phone's code";
     $("keyMatch").innerHTML = !ST ? "" : me
       ? `<span class="ok">✓ Rafi's money box knows this phone.</span>`
-      : `<span class="no">✕ Rafi's money box doesn't know this code${pretend ? ", so every tap will be refused. That's the point: try one." : ". It may have been removed, or it's the wrong code."}</span>`;
+      : gone
+        ? `<span class="no">✕ This phone was removed by another parent, so its code no longer works. Ask them to send you a new set-up link.</span>`
+        : `<span class="no">✕ Rafi's money box doesn't know this code${pretend ? ", so every tap will be refused. That's the point: try one." : ". Check that it's the code you were given."}</span>`;
     $("keyNote").textContent = pretend ? "It was made up just now and isn't saved." : `Locked on this phone with ${saved()?.mode === "pin" ? "a PIN" : "your fingerprint or face"}. Only approvals leave this phone, never the code.`;
     $("forget").textContent = pretend ? "Stop using the pretend code" : "Remove the code from this phone";
   }
 }
 function lock() {
-  const off = busy || !keys || !ST;
+  const off = busy || !keys || !ST || !$("protect").hidden || (!pretend && !!removedMe());
   document.querySelectorAll("[data-op], [data-needs-key]").forEach((b) => { b.disabled = off; });
-  $("need").hidden = !!keys;
+  $("need").hidden = !!keys && $("protect").hidden;
+  $("need").textContent = keys ? "Lock the code above to use these buttons." : "Add this phone's secret code above to use these buttons.";
 }
 function render() {
   renderKey();
@@ -124,7 +129,7 @@ function render() {
     }).join("");
     $("phones").innerHTML = v.phones.length ? v.phones.map((p) => `<li><span><b>${esc(p.name)}</b> <small>phone ${p.id}${me?.id === p.id ? " · this phone" : ""}</small></span>
       <span class="${p.active ? "ok" : "no"}">${p.active ? "Active" : "Removed"}</span>
-      ${p.active ? `<button type="button" class="btn ghost" data-op="RemovePhone" data-qor="${p.id}" data-name="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : "<span></span>"}</li>`).join("")
+      ${p.active && me?.id !== p.id ? `<button type="button" class="btn ghost" data-op="RemovePhone" data-qor="${p.id}" data-name="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : "<span></span>"}</li>`).join("")
       : `<li class="small">No phones yet.</li>`;
     $("ntfy").hidden = !ST.alerts;
     if (ST.alerts) { $("topic").textContent = ST.alerts; $("topicLink").href = `https://ntfy.sh/${encodeURIComponent(ST.alerts)}`; }
@@ -162,6 +167,7 @@ async function relayCmd(cmd) {
 async function send(op, shop, qor, name) {
   if (op === "RemovePhone" && !confirm(`Remove ${name}? Its code will stop working at once.`)) return;
   busy = true; lock();
+  say("Checking the money box…", "pending");
   try {
     await refresh(); // the newest nonce: an approval made for an old one is refused
     if (!ST) throw new Error("Can't reach the money box right now.");
@@ -176,6 +182,7 @@ async function send(op, shop, qor, name) {
 }
 async function addPhone(name) {
   busy = true; lock(); $("share").hidden = true;
+  say("Checking the money box…", "pending");
   try {
     await refresh();
     const me = myPhone();
@@ -204,7 +211,7 @@ $("madeUp").addEventListener("click", () => useSeed(Array.from(rand(32), (b) => 
 $("forget").addEventListener("click", () => { if (pretend || confirm("Remove the code from this phone? You'll need a new set-up link to use it again.")) forget(); });
 $("forgetLocked").addEventListener("click", () => { if (confirm("Remove the locked code from this phone? You'll need a new set-up link to use it again.")) forget(); });
 $("lockPasskey").addEventListener("click", async () => {
-  try { await lockWithPasskey(); $("protect").hidden = true; render(); } catch (e) { $("protectMsg").textContent = e.message || "That didn't work. Try a PIN."; }
+  try { await lockWithPasskey(); $("protect").hidden = true; $("welcome").hidden = true; render(); } catch (e) { $("protectMsg").textContent = e.message || "That didn't work. Try a PIN."; }
 });
 $("lockPin").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -212,7 +219,7 @@ $("lockPin").addEventListener("submit", async (e) => {
   if (!/^\d{6,}$/.test(pin)) { $("protectMsg").textContent = "Use at least 6 numbers."; return; }
   const salt = rand(16);
   await store({ mode: "pin", salt: b64(salt) }, await aesFromPin(pin, salt));
-  $("pinNew").value = ""; $("protect").hidden = true; render();
+  $("pinNew").value = ""; $("protect").hidden = true; $("welcome").hidden = true; render();
 });
 $("unlockPasskey").addEventListener("click", async () => {
   try { const s = saved(); await open(await aesFrom(await prfSecret(unb64(s.credId))), s); } catch (e) { $("lockMsg").textContent = e.message; }
@@ -245,6 +252,7 @@ function takeLink() {
   history.replaceState(null, "", location.pathname);
   if (saved() && !confirm("This phone already has a locked code. Replace it with the one from this link?")) return;
   localStorage.removeItem(STORE); keys = null; useSeed(code, false);
+  $("welcome").hidden = false;
 }
 takeLink();
 addEventListener("hashchange", takeLink);
