@@ -242,6 +242,12 @@ export async function relay(cmd, opts = {}) {
   // Command files from before v2 carry no keyId, data or pubkey, so they relay as master-key commands.
   const data = encodeFunctionData({ abi: abi(), functionName: "command", args: [
     OPS.indexOf(cmd.op), cmd.target, BigInt(cmd.amount), BigInt(cmd.keyId ?? 0), cmd.pubkey ?? "0x", cmd.signature, cmd.data ?? "0x"] });
+  // Without agent keys (a fresh clone) anyone can still ask the vault for free; only sending needs the keys.
+  if (!existsSync(AGENT_ENV) && !process.env.AGENT_ED25519_KEY) {
+    const why = await dryRun(ZERO, vaultAddress(), data, 0n);
+    return why ? { ok: false, by: "vault (dry run, no fee)", reason: why }
+      : { ok: false, reason: 'the vault would accept this, but this server has no agent keys to send it (see "Run it yourself" in the README)' };
+  }
   // AddPhone verifies two ML-DSA-87 signatures and carries two keys: more gas than the agent's window allows.
   const big = cmd.op === "AddPhone";
   // Prefer the agent's own scoped window; without one, relay through the linked key on the parent's account.

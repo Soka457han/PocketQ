@@ -53,6 +53,6 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`PocketQ website: http://localhost:${PORT}`);
-  console.log(PARENT ? "Parent mode ON: the page can sign the parent's commands with parent.env (demo only)." : "Parent mode off: the parent's buttons show the CLI command to run instead.");
+  console.log(PARENT ? "Parent mode ON: the page can sign the parent's commands with parent.env (demo only)." : "Parent mode off: the parent's buttons point to the parent page (/parent.html).");
   if (!llmConfigured()) console.log("No LLM configured yet: the chat needs LLM_API_KEY, LLM_MODEL and LLM_BASE_URL in .env.");
 });

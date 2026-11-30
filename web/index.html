@@ -277,7 +277,7 @@ footer .top:hover { color: var(--tx); }
         <div class="reg"><span class="reg-i">02</span><span>Try it</span><span class="reg-l"></span><span class="reg-p live">live on testnet</span></div>
         <h2 id="try-h" class="t-sec">Try it</h2>
       </div>
-      <p class="lede">You play Rafi, age 10, on the left. On the right you're the parent, and the buttons work. Tap a suggestion or type your own message, then try to trick it.</p>
+      <p class="lede" id="tryLede">You play Rafi, age 10, on the left. On the right you're the parent, and the buttons work. Tap a suggestion or type your own message, then try to trick it.</p>
     </div>
     <div class="demo-bar">
       <p id="demoStatus" aria-live="polite"><b>Tip:</b> switch on "Jailbroken agent" to make the AI obey Rafi. The chain still decides.</p>
@@ -486,6 +486,8 @@ function render() {
     : ST.demoParent
       ? `You're the demo parent. Each button signs a real ML-DSA-87 command, and the vault checks it on the chain. In real life the key stays on the parent's phone: <a href="/parent.html">open the parent page</a>.`
       : `The parent signs on their own phone: <a href="/parent.html">open the parent page</a>.`;
+  // Without a parent key on this server (a fresh local clone) the vault's buttons send you to the parent page.
+  if (!ST.parentMode && !ST.demoParent) $("tryLede").textContent = "You play Rafi, age 10, on the left. On the right is the parent's vault, read live from the chain; the parent's buttons work on the parent page.";
   renderLog();
   lockControls();
 }
@@ -686,15 +688,17 @@ function demoButtons(on) {
   document.querySelectorAll("[data-play]").forEach((b) => { b.textContent = on ? "■ Stop demo" : b.dataset.label; });
   $("next").hidden = !on;
 }
+const VIDEO = "https://youtu.be/Zga7-OI5FFw";
 async function playDemo() {
   if (playing) return stopDemo();
+  // Scroll first, so a "can't play" message is seen, not left below the fold.
+  $("try").scrollIntoView({ block: "start", behavior: REDUCED ? "auto" : "smooth" });
   if (!ST || offline) return status(`<b>Offline:</b> ${esc(offline ?? "loading the vault…")}`);
-  if (!ST.llm) return status("<b>Chat is off:</b> add an LLM key to .env and restart the server to play the demo.");
+  if (!ST.llm) return status(`<b>Chat is off:</b> add an LLM key to .env and restart the server to play the demo, or <a href="${VIDEO}" target="_blank" rel="noopener">watch the demo video</a>.`);
   await reset();
   const steps = story();
   playing = { timers: [] };
   demoButtons(true); lockControls();
-  $("try").scrollIntoView({ block: "start", behavior: REDUCED ? "auto" : "smooth" });
   try {
     await wait(900);
     for (let i = 0; i < steps.length; i++) {

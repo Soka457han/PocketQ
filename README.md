@@ -9,17 +9,17 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 | | |
 |---|---|
 | **Project page** | [build.qorechain.io/p/pocketq](https://build.qorechain.io/p/pocketq) |
-| **Demo video** | linked on the project page |
+| **Demo video** | **[youtu.be/Zga7-OI5FFw](https://youtu.be/Zga7-OI5FFw)** |
 | **Live app** | **[pocketq-two.vercel.app](https://pocketq-two.vercel.app)**: the kid's chat with the real agent, the parent's vault read live from the testnet, and buttons that work: you press them as the demo parent. The real parent signs on [their own phone](https://pocketq-two.vercel.app/parent.html) |
 | **Run it locally** | `npm run web`, then open http://localhost:5173 |
 | **Vault** | PocketVault v2 `0xb206aab629e6a763e9f5cc06e94adaf7b0fb92cb` on qorechain-diana, with a key per parent's phone. The first proof runs used v1, `0x1b6bb5b68447b5320fe647f27519777440659012` (see [docs/PROOF.md](docs/PROOF.md)) |
 | **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
 | **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
-| **Tests** | 23 contract tests (6 of them attacks, 5 for phone keys), 5 agent checks, 6 checks that the parent page signs exactly like the SDK, and an ABI check, `npm test` |
+| **Tests** | 35 in all, `npm test`: 23 contract tests (6 of them attacks, 5 for phone keys), 5 agent checks, 6 checks that the parent page signs exactly like the SDK, and an ABI check |
 
 ## Try it in two minutes
 
-The fastest way is the [live app](https://pocketq-two.vercel.app): press **Play demo** or chat as the kid. Every purchase and refusal there is a real testnet transaction.
+The fastest way is the [demo video](https://youtu.be/Zga7-OI5FFw), or the [live app](https://pocketq-two.vercel.app): press **Play demo** or chat as the kid. Every purchase and refusal there is a real testnet transaction.
 
 To check the code itself you need no tokens, wallet or keys, only Node.js 22 or newer.
 
@@ -32,6 +32,8 @@ npm run web               # the website, read-only without keys: http://localhos
 ```
 
 `status` prints the vault's balance and allowance, the approved shops, the chain's spending rule for the agent (0.01 QOR per call, 0.05 QOR per day, two allowed vault functions) and when the agent's key expires. Every transaction is listed in [docs/PROOF.md](docs/PROOF.md).
+
+Without keys, the local website shows the live vault, the shops and the rules. The chat stays off until you add an LLM key to `.env` (see `.env.example`), and the parent's buttons send you to the parent page. There, **Try with a pretend code** signs a real ML-DSA-87 command, and the vault refuses it in a free dry run (`UnknownKey`). To chat and buy on the chain locally, follow [Run it yourself](#run-it-yourself).
 
 ## What it looks like
 
@@ -47,9 +49,13 @@ The kid's chat against the live testnet. The AI turns down the console itself, t
 
 On a phone, the same page stacks into one column, and the parent's side has its own page:
 
-| Home | The kid's chat | The demo parent | The parent's phone | Parents' phones and alerts |
-|---|---|---|---|---|
-| <img src="docs/readme/phone-hero.png" width="180" alt="PocketQ's home page on a phone"> | <img src="docs/readme/phone-chat.png" width="180" alt="The kid's forged note is refused by the vault and the agent explains why"> | <img src="docs/readme/phone-vault.png" width="180" alt="The demo parent's vault on a phone: money left today, shops and buttons"> | <img src="docs/readme/parent-phone.png" width="180" alt="The parent's phone page, locked with a PIN, showing spending and shops"> | <img src="docs/readme/parent-phones.png" width="180" alt="The list of parents' phones with a removed one, and alerts"> |
+| Home | The kid's chat | The demo parent |
+|---|---|---|
+| <img src="docs/readme/phone-hero.png" width="180" alt="PocketQ's home page on a phone"> | <img src="docs/readme/phone-chat.png" width="180" alt="The kid's forged note is refused by the vault and the agent explains why"> | <img src="docs/readme/phone-vault.png" width="180" alt="The demo parent's vault on a phone: money left today, shops and buttons"> |
+
+| The parent's phone | Parents' phones and alerts | Alerts on the parent's phone ([ntfy](https://ntfy.sh/pocketq-9291798189b9)) |
+|---|---|---|
+| <img src="docs/readme/parent-phone.png" width="180" alt="The parent's phone page, locked with a PIN, showing spending and shops"> | <img src="docs/readme/parent-phones.png" width="180" alt="The list of parents' phones with a removed one, and alerts"> | <img src="docs/readme/ntfy-alerts.png" width="180" alt="ntfy alerts on a phone: a refused purchase at FreeGems, a comic bought, and parents pausing, resuming, adding and removing phones"> |
 
 ## The problem
 
@@ -118,35 +124,57 @@ What the Post-Quantum AI Agents track asks for, and the testnet transaction that
 
 ```mermaid
 flowchart TB
-  subgraph people["People"]
+  subgraph clients["Clients"]
     direction LR
-    KID["Kid<br/>chats on the website"]
-    MOM["Parents' phones<br/>an ML-DSA-87 key each"]
+    KID["Kid's chat<br/>web/index.html"]
+    PHONE["Parent's phone<br/>ML-DSA-87 phone key<br/>web/parent.html"]
+    MASTER["Master key<br/>ML-DSA-87, kept offline<br/>parent.env"]
   end
 
-  AGENT["PocketQ agent<br/>Qwen · 3 tools"]
-
-  subgraph chain["QoreChain testnet"]
+  subgraph server["PocketQ server · off chain"]
     direction LR
-    KEY["Agent's linked key<br/>evm only · 0.01 / 0.05 QOR"]
-    WIN["Agent's scoped window<br/>vault only · 4 txs"]
-    VAULT["PocketVault<br/>shops · allowance · freeze"]
-    PQC["pqcVerify<br/>pqcKeyStatus"]
-    ALERT["ntfy alerts"]
+    AGENT["AI agent<br/>Qwen · 3 tools<br/>agent.env only"]
+    RELAY["Command relay<br/>/api/relay"]
+    NTFY["Alerts to the parents' phones<br/>ntfy.sh"]
+  end
+
+  subgraph chain["QoreChain testnet · where the rules live"]
+    direction LR
+    KEY["Agent's linked ed25519 key<br/>on the parent's smart account<br/>evm only · 0.01 / 0.05 QOR<br/>buy and command only"]
+    WIN["Agent's scoped EVM window<br/>vault only · 4 txs · no value"]
+    VAULT[("PocketVault v2<br/>approved shops · daily allowance<br/>phone keys · freeze")]
+    PQC{{"pqcVerify · pqcKeyStatus<br/>precompiles"}}
     SHOP["Approved shop"]
   end
 
-  KID -->|asks| AGENT
-  MOM -->|signed command| AGENT
-  AGENT -->|buy| KEY
-  AGENT -->|relay command| WIN
+  KID -->|"1 · asks"| AGENT
+  AGENT -->|"2 · buy"| KEY
   KEY --> VAULT
+  VAULT -->|"3 · pays or reverts"| SHOP
+
+  PHONE -->|"A · signed command"| RELAY
+  MASTER -.->|"A · signed (CLI)"| RELAY
+  RELAY -->|"B · command"| WIN
   WIN --> VAULT
-  VAULT -->|checks the parent's signature| PQC
-  VAULT -->|pays| SHOP
-  AGENT -.->|purchases and refusals| ALERT
-  ALERT -.-> MOM
+  VAULT -->|"C · checks signature"| PQC
+
+  AGENT -.-> NTFY
+  RELAY -.-> NTFY
+
+  classDef client fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
+  classDef off fill:#f8fafc,stroke:#64748b,color:#0f172a
+  classDef on fill:#ecfdf5,stroke:#059669,color:#064e3b
+  classDef ext fill:#fff7ed,stroke:#ea580c,color:#431407
+  class KID,PHONE,MASTER client
+  class AGENT,RELAY,NTFY off
+  class KEY,WIN,VAULT,PQC on
+  class SHOP ext
+  style clients fill:none,stroke:#4f46e5,stroke-dasharray:4 3
+  style server fill:none,stroke:#64748b,stroke-dasharray:4 3
+  style chain fill:none,stroke:#059669,stroke-width:2px
 ```
+
+Two paths reach the vault. **1 to 3, a purchase:** the kid asks, the agent calls `buy` through its linked key, and the vault pays an approved shop within today's allowance or reverts. **A to C, a parent's rule change:** a phone (or the offline master key) signs a command, the server relays it through the agent's scoped window, and the vault checks the ML-DSA-87 signature with `pqcVerify` before anything changes. The agent never holds the master key, and the vault refuses any rule change without a valid signature from a key it knows.
 
 - **The parent** is a hybrid account (secp256k1 + ML-DSA-87). Its registered ML-DSA-87 key is the vault's master key, and its mnemonic lives in `parent.env` only, offline. Day to day, each parent signs on their own phone with that phone's key.
 - **The agent side** loads only `agent.env`: the agent's ed25519 key, its own account (which relays and pays fees) and the parent's public addresses. It never sees the parent's key.
@@ -223,7 +251,7 @@ Accepted limits: an approved shop is trusted to deliver. The agent can spend the
 
 ## Run it yourself
 
-This deploys your own vault. You need test QOR from the [faucet](https://dashboard.qorechain.io/faucet) for two `qor1…` addresses that `init` prints: the parent (the vault's money plus about 1 QOR for fees) and the agent's account (about 1 QOR; each agent action costs 0.07 to 0.16 QOR).
+This deploys your own vault. You need test QOR from the [faucet](https://dashboard.qorechain.io/faucet) for two `qor1…` addresses that `init` prints: the parent (the vault's money plus about 1 QOR for fees) and the agent's account, printed as `gas wallet` (about 1 QOR; each agent action costs 0.07 to 0.16 QOR).
 
 ```sh
 npm install
