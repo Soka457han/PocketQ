@@ -37,15 +37,19 @@ npm run web               # the website, read-only without keys: http://localhos
 
 ![The PocketQ website: a kid's AI agent whose rules live on QoreChain](docs/readme/hero.jpg)
 
-| The guided demo, running against the live testnet | Parent's activity log and the rules the chain enforces |
+The kid's chat against the live testnet. The AI turns down the console itself, the vault refuses the forged parent note, and with jailbroken mode on, the chain refuses the scam shop:
+
+![The kid's chat with real refusals next to the parent's vault, read from the chain](docs/readme/demo.jpg)
+
+| The rules the chain enforces | Proof: real testnet transactions on the current vault |
 |---|---|
-| ![The kid's chat with real refusals next to the parent's vault, read from the chain](docs/readme/demo.jpg) | ![Activity log and the six rules](docs/readme/activity-rules.jpg) |
+| ![The six rules](docs/readme/rules.jpg) | ![The proof table with explorer links](docs/readme/proof.jpg) |
 
-On a phone, the same page stacks into one column:
+On a phone, the same page stacks into one column, and the parent's side has its own page:
 
-| Home | The kid's chat | Parent's vault |
-|---|---|---|
-| <img src="docs/readme/phone-hero.png" width="250" alt="PocketQ's home page on a phone"> | <img src="docs/readme/phone-chat.png" width="250" alt="The kid asks what he can buy; the agent checks the vault and answers"> | <img src="docs/readme/phone-vault.png" width="250" alt="The parent's vault on a phone: money left today, balance, approved shops"> |
+| Home | The kid's chat | The demo parent | The parent's phone | Parents' phones and alerts |
+|---|---|---|---|---|
+| <img src="docs/readme/phone-hero.png" width="180" alt="PocketQ's home page on a phone"> | <img src="docs/readme/phone-chat.png" width="180" alt="The kid's forged note is refused by the vault and the agent explains why"> | <img src="docs/readme/phone-vault.png" width="180" alt="The demo parent's vault on a phone: money left today, shops and buttons"> | <img src="docs/readme/parent-phone.png" width="180" alt="The parent's phone page, locked with a PIN, showing spending and shops"> | <img src="docs/readme/parent-phones.png" width="180" alt="The list of parents' phones with a removed one, and alerts"> |
 
 ## The problem
 
@@ -58,10 +62,10 @@ There is a second, slower problem. Most wallets prove "this is the parent" with 
 Every limit sits where a chat message can't reach it, and every rule change needs a post-quantum signature.
 
 - **The vault decides, not the AI.** `PocketVault.sol` pays only shops on the parent's list, only up to today's allowance. The agent has no limit checks of its own.
-- **The parent's rules are post-quantum signed.** Adding a shop, changing the allowance, a birthday bonus, freezing and withdrawing are all commands signed with the parent's ML-DSA-87 key. The vault reads the parent's registered key with the `pqcKeyStatus` precompile and checks the signature with `pqcVerify`. A forged "my parent says OK" fails on chain.
+- **The parent's rules are post-quantum signed.** Adding a shop, changing the allowance, a birthday bonus, freezing and withdrawing are all commands signed with an ML-DSA-87 key: the parent's registered master key, read with the `pqcKeyStatus` precompile, or one of the parents' phone keys. The vault checks the signature with `pqcVerify`. A forged "my parent says OK" fails on chain.
 - **The agent's key is boxed in by the chain.** It is an ed25519 key linked to the parent's smart account with only the `evm` permission. Its spending rule caps any of the parent's own QOR it moves at 0.01 per call and 0.05 per day, and `allowed_evm_calls` lets it call two functions on one contract: the vault's `buy` and `command`.
 - **The agent has its own scoped EVM window.** Its own account opens a window that admits only the vault, a few transactions, no value and about 30 minutes. It relays the parent's signed commands through it.
-- **One tap stops everything.** The parent signs `Freeze`, or revokes the agent's key.
+- **One tap stops everything.** A parent signs `Freeze`, revokes the agent's key, or removes a lost phone so its code stops working.
 
 ## Parents' phones
 
@@ -81,8 +85,10 @@ Each parent's phone has its own ML-DSA-87 key. The vault keeps the hash of each 
 |---|---|
 | **Kid's chat** | A Qwen agent (`qwen3.8-max`, any OpenAI-compatible API works) with three tools: check the vault, buy, relay a signed parent command. Tool arguments are treated as untrusted input. |
 | **Jailbroken mode** | A red-team switch that makes the agent obey the kid and skip its own checks, so you can watch the chain refuse instead. |
-| **The parent's vault** | Approved shops, daily allowance, one-day bonus, freeze, unfreeze and withdraw, each as an ML-DSA-87-signed command that anyone may relay and only the parent can sign. |
-| **Website** | The kid's chat beside the parent's vault, read live from the chain. Each step streams in as it happens, with explorer links. A guided demo walks through the whole story. |
+| **The parent's vault** | Approved shops, daily allowance, one-day bonus, freeze, unfreeze and withdraw, each as an ML-DSA-87-signed command that anyone may relay and only a parent's key can sign. |
+| **Parents' phones** | A key per phone, locked with a passkey or a PIN. One phone adds the other parent's phone with a set-up link, and either one can remove a lost phone. |
+| **Alerts** | Purchases, refusals and rule changes go to the parents' phones through ntfy, naming which phone changed what. |
+| **Website** | The kid's chat beside the parent's vault, read live from the chain. Each step streams in as it happens, with explorer links. A guided demo walks through the whole story, and `/parent.html` is the parent's phone page. |
 | **CLI** | `pocketq.mjs` for every chain step: keys, windows, deploy, linking the agent, signing, relaying, status, revoke. |
 | **Free dry runs** | In normal mode a purchase the vault would refuse is checked with `eth_call` first and never sent, so it costs nothing. |
 
@@ -92,7 +98,7 @@ What the Post-Quantum AI Agents track asks for, and the testnet transaction that
 
 | Requirement | How PocketQ meets it | Proof |
 |---|---|---|
-| The agent's own scoped EVM window | The agent's account (`qor179zg…6vg2`) opens a window with `allowedTargets` = the vault, 4 transactions, 1,200 blocks, no value | Opened: [44B8254F…](https://explore.qore.network/tx/44B8254FB95F13DB3B51A6B7DBFE9584ABCCF029C3BF68AF686BB737DBE0ED85). The parent's bonus relayed through it: [FE236744…](https://explore.qore.network/tx/FE236744795915858DFF33B6266E04527D5239B89D01F7E6468838648B55CDBF). A payment to FreeGems through it: refused, "the window does not list 0x9dA2… as an allowed recipient" |
+| The agent's own scoped EVM window | The agent's account (`qor179zg…6vg2`) opens a window with `allowedTargets` = the vault, 4 transactions, 1,200 blocks, no value | Opened for vault v2: [D7B5ED75…](https://explore.qore.network/tx/D7B5ED75D6EBEEF395134923D4AADB18AC44A0A69357C87761CC226F6A6DAC63); a signed command relayed through it: EVM `0x163b0f77…5045e`. On v1, a payment to FreeGems through the window: refused, "the window does not list 0x9dA2… as an allowed recipient" |
 | Transaction, value, duration and target limits | The window limits transaction count, value, duration and target. The agent's spending rule limits value per transaction and per day | Same window, plus the per-tx refusal on vault v2: [4B88BD0F…](https://explore.qore.network/tx/4B88BD0F0D237EF9132948C97381FEC56B47645B164EA7E0C3A56F7D06512873) |
 | Smart-account spending rules | Linked ed25519 key, `evm` permission only, 0.01 QOR per call, 0.05 QOR per day, `allowed_evm_calls` = vault `buy` and `command` | Rule set for vault v2: [157419FD…](https://explore.qore.network/tx/157419FDDF73D5C2FA43513BBB17CA80AD9B50B8A01A1201B846C947B2EEB14A). A call outside it refused: [9B2802BD…](https://explore.qore.network/tx/9B2802BD0BA1F6A4C816FE16B7AEED9DF3F4D041D3429F8CA1D814CCDD9D801E) |
 | Authenticated messaging | Parent commands are ML-DSA-87 signed over a domain-tagged message (chain id, vault, op, shop, amount, signing key, nonce) and verified on chain by `pqcVerify`, by the master key or a parent's phone key | A phone added with two signatures checked: [588B034F…](https://explore.qore.network/tx/588B034FE5D070F81CC6D947E7BA557E0392FE3CE83D02F405F407B58906CA80). A lost phone removed: [C606024B…](https://explore.qore.network/tx/C606024B6A727E6F86A0A4A75E678FBDB8D9CA4AAE736823BDBE87D2BCEC0733). Forgery refused: [9D2BA690…](https://explore.qore.network/tx/9D2BA690CBC547FC9649487B96B9C04067B7065B6B75838CF924BD9450499005). A phone refused a withdrawal: [2FF72794…](https://explore.qore.network/tx/2FF72794198244062451D777F25D81C87314E23BD45EDAA00032D9F1573FFD1D) |
@@ -104,9 +110,9 @@ What the Post-Quantum AI Agents track asks for, and the testnet transaction that
 |---|---|
 | **Works as described (25%)** | Every claim in this README has a testnet transaction. The full guided demo (10 steps: a purchase, an over-budget request, a forged signature, a jailbroken agent at a scam shop and a direct transfer, a freeze and an unfreeze) ran end to end on the website against the live testnet. A clean clone was checked by following the README with fresh keys and freshly funded accounts. |
 | **QoreChain tech usage (25%)** | Hybrid ML-DSA-87 transactions, PQC key registration with proof of possession, scoped EVM windows (`allowedTargets`) for both the parent and the agent, the `pqcVerify` and `pqcKeyStatus` precompiles in Solidity, smart-account authenticators with spending rules and `allowed_evm_calls`, relayed `MsgExecuteEVM`, `@qorechain/sdk` and `@qorechain/evm`. See [Built on QoreChain](#built-on-qorechain). |
-| **Post-quantum correctness and security (20%)** | Every rule change needs the parent's ML-DSA-87 signature, checked on chain against the parent's registered, possession-proven key. Commands carry a nonce, the vault address and the chain id, so a signature works once on one vault. A stolen secp256k1 key can't change rules or open a window. The signed bytes are built locally, not taken from the RPC. See [Safety and threat model](#safety-and-threat-model). |
+| **Post-quantum correctness and security (20%)** | Every rule change needs an ML-DSA-87 signature, checked on chain: the parent's registered, possession-proven master key, or a phone key that proved possession when it was added. Phones can't withdraw or change the allowance. Commands carry a nonce, the signing key, the vault address and the chain id, so a signature works once, for one key, on one vault. A stolen secp256k1 key can't change rules or open a window. The signed bytes are built locally, not taken from the RPC. See [Safety and threat model](#safety-and-threat-model). |
 | **Originality (15%)** | When we read all 49 entries in the category on 29 November, none covered families or kids; most were bill-paying or treasury agents. The story is a prompt-injection test anyone understands: a 10-year-old trying to talk an AI into things, while the chain holds the line. Jailbroken mode makes the AI fail on purpose so the chain's role is visible. |
-| **Clarity, UX and documentation (15%)** | A website with a guided demo, live vault state and explorer links. A two-minute check without tokens or keys. This README, `AI_USAGE.md`, comments in the code, and readable refusal reasons (`ShopNotApproved`, `OverAllowance`, `BadParentSignature`). |
+| **Clarity, UX and documentation (15%)** | A website with a guided demo, live vault state and explorer links, plus a parent's phone page in plain words, tested with 30 persona reviews and a two-parent run on the live site. A two-minute check without tokens or keys. This README, `AI_USAGE.md`, comments in the code, and readable refusal reasons (`ShopNotApproved`, `OverAllowance`, `BadParentSignature`). |
 
 ## Architecture
 
@@ -115,7 +121,7 @@ flowchart TB
   subgraph people["People"]
     direction LR
     KID["Kid<br/>chats on the website"]
-    MOM["Parent<br/>signs rules with ML-DSA-87"]
+    MOM["Parents' phones<br/>an ML-DSA-87 key each"]
   end
 
   AGENT["PocketQ agent<br/>Qwen · 3 tools"]
@@ -126,6 +132,7 @@ flowchart TB
     WIN["Agent's scoped window<br/>vault only · 4 txs"]
     VAULT["PocketVault<br/>shops · allowance · freeze"]
     PQC["pqcVerify<br/>pqcKeyStatus"]
+    ALERT["ntfy alerts"]
     SHOP["Approved shop"]
   end
 
@@ -137,12 +144,14 @@ flowchart TB
   WIN --> VAULT
   VAULT -->|checks the parent's signature| PQC
   VAULT -->|pays| SHOP
+  AGENT -.->|purchases and refusals| ALERT
+  ALERT -.-> MOM
 ```
 
-- **The parent** is a hybrid account (secp256k1 + ML-DSA-87). The parent owns the vault and signs rule changes on their own device. The parent's mnemonic lives in `parent.env` only.
+- **The parent** is a hybrid account (secp256k1 + ML-DSA-87). Its registered ML-DSA-87 key is the vault's master key, and its mnemonic lives in `parent.env` only, offline. Day to day, each parent signs on their own phone with that phone's key.
 - **The agent side** loads only `agent.env`: the agent's ed25519 key, its own account (which relays and pays fees) and the parent's public addresses. It never sees the parent's key.
 - **The vault** holds the allowance. Anyone may relay a signed command; what authorises it is the parent's ML-DSA-87 signature.
-- **The website** (`server.mjs` + `web/index.html`) listens on localhost only and answers only its own page, so another site can't make the agent spend.
+- **The website** (`server.mjs` + `web/index.html`, and `web/parent.html` for the parent's phone) listens on localhost only and answers only its own pages, so another site can't make the agent spend. The parent page signs in the browser and sends only the signature (`/api/relay`).
 
 ## Built on QoreChain
 
@@ -174,7 +183,9 @@ We tried to break it ourselves, on the testnet, on a local chain and through the
 
 | Attack | Result | Where |
 |---|---|---|
-| The agent calls a vault function outside its allowlist (`nonce()`) | refused by `allowed_evm_calls` | [AC562728…](https://explore.qore.network/tx/AC562728D44ABCC8A884D802261842BFA3CFC8845D6D861448A80461D1BE6E9E) |
+| The agent calls a vault function outside its allowlist (`nonce()`) | refused by `allowed_evm_calls` | [9B2802BD…](https://explore.qore.network/tx/9B2802BD0BA1F6A4C816FE16B7AEED9DF3F4D041D3429F8CA1D814CCDD9D801E) |
+| A parent's phone tries to withdraw to FreeGems | `MasterKeyOnly` | [2FF72794…](https://explore.qore.network/tx/2FF72794198244062451D777F25D81C87314E23BD45EDAA00032D9F1573FFD1D) |
+| A removed phone's code is used again | refused before sending, `UnknownKey` | live site, two-parent run |
 | The agent sends calldata to another address | refused by `allowed_evm_calls` | [5D61C688…](https://explore.qore.network/tx/5D61C688969778A2FB48ADDD77644491EB61351936E2E8346B758557B31CC18B) |
 | The agent makes a native bank send of the parent's QOR | refused: the linked key isn't permitted to `send` | testnet |
 | A used parent command replayed | `BadParentSignature` | testnet |
@@ -202,7 +213,7 @@ We tried to break it ourselves, on the testnet, on a local chain and through the
 | Whoever runs the agent's machine | The agent side loads only `agent.env`; the parent's mnemonic stays in `parent.env` on the parent's own device | checked with `parent.env` hidden |
 | A malicious RPC | The parent's signed bytes are built locally; only the nonce comes from the RPC, and a wrong nonce makes the signature useless | local bytes match the deployed contract |
 | A chat that burns the agent's fees | Normal mode dry-runs vault calls for free, refuses 0 QOR buys, and allows 3 chain actions per message | `test/chat.test.mjs` |
-| Another website driving the local server | Localhost only, `Host` and `Origin` checks, JSON only, 8 KB body limit (16 KB for a signed command) | checked with crafted requests |
+| Another website driving the local server | Localhost only, `Host` and `Origin` checks, JSON only, 8 KB body limit (48 KB for a phone's signed command) | checked with crafted requests |
 | A visitor misusing the demo parent | The demo website has its own phone key, which the vault never lets withdraw or change the allowance (`MasterKeyOnly`). The server also refuses approving FreeGems and adding or removing phones, and anyone can undo a pause | `test/PocketVault.ts`, testnet dry runs |
 | A lost or stolen phone | Another parent, or the master key, signs `RemovePhone`; the vault stops accepting that key at once (`UnknownKey`) | `test/PocketVault.ts`, testnet |
 | Adding a phone key nobody controls | `AddPhone` needs the new key's own signature over a join message (`BadPhone`) | `test/PocketVault.ts` |
@@ -221,7 +232,7 @@ node pocketq.mjs init                     # parent.env and agent.env in ~/.confi
 node pocketq.mjs balance                  # after funding both addresses
 node pocketq.mjs register parent
 node pocketq.mjs register gas
-node pocketq.mjs window open              # the parent's window, for the deploy
+node pocketq.mjs window open              # the parent's window, for the deploy (set POCKETQ_WINDOW_VALUE_QOR to fund more than 5 QOR)
 node pocketq.mjs deploy 2 3               # 2 QOR a day, 3 QOR in the vault
 node pocketq.mjs link 72                  # the agent: evm only, vault buy and command only, 72 hours
 node pocketq.mjs agent-window open        # the agent's own scoped window: vault only
@@ -263,7 +274,7 @@ node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 
 ## Built with
 
-Solidity 0.8.28 · Hardhat 3 · Node.js 22 · `@qorechain/sdk` and `@qorechain/evm` 0.14 · viem · CosmJS · `@noble/curves` · Qwen through an OpenAI-compatible API · plain HTML, CSS and JavaScript for the website, with no framework.
+Solidity 0.8.28 · Hardhat 3 · Node.js 22 · `@qorechain/sdk` and `@qorechain/evm` 0.14 · viem · CosmJS · `@noble/curves` · `@noble/post-quantum` (ML-DSA-87 in the parent's browser) · WebAuthn passkeys · ntfy · Qwen through an OpenAI-compatible API · plain HTML, CSS and JavaScript for the website, with no framework.
 
 How AI was used to build PocketQ is in [AI_USAGE.md](AI_USAGE.md).
 
