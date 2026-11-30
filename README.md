@@ -10,12 +10,12 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 |---|---|
 | **Project page** | [build.qorechain.io/p/pocketq](https://build.qorechain.io/p/pocketq) |
 | **Demo video** | linked on the project page |
-| **Live app** | **[pocketq-two.vercel.app](https://pocketq-two.vercel.app)**: the kid's chat with the real agent and the parent's vault, read live from the testnet |
+| **Live app** | **[pocketq-two.vercel.app](https://pocketq-two.vercel.app)**: the kid's chat with the real agent, the parent's vault read live from the testnet, and buttons that work: you press them as the demo parent. The real parent signs on [their own phone](https://pocketq-two.vercel.app/parent.html) |
 | **Run it locally** | `npm run web`, then open http://localhost:5173 |
-| **Vault** | PocketVault `0x1b6bb5b68447b5320fe647f27519777440659012` on qorechain-diana |
+| **Vault** | PocketVault v2 `0xb206aab629e6a763e9f5cc06e94adaf7b0fb92cb` on qorechain-diana, with a key per parent's phone. The first proof runs used v1, `0x1b6bb5b68447b5320fe647f27519777440659012` (see [docs/PROOF.md](docs/PROOF.md)) |
 | **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
 | **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
-| **Tests** | 18 contract tests (6 of them attacks), 5 agent checks and an ABI check, `npm test` |
+| **Tests** | 23 contract tests (6 of them attacks, 5 for phone keys), 5 agent checks, 6 checks that the parent page signs exactly like the SDK, and an ABI check, `npm test` |
 
 ## Try it in two minutes
 
@@ -26,7 +26,7 @@ To check the code itself you need no tokens, wallet or keys, only Node.js 22 or 
 ```sh
 git clone https://github.com/Soka457han/PocketQ.git && cd PocketQ
 npm install
-npm test                  # compiles the contract, runs all 24 tests locally
+npm test                  # compiles the contract, runs all 35 tests locally
 node pocketq.mjs status   # reads the live vault and the agent's on-chain rules
 npm run web               # the website, read-only without keys: http://localhost:5173
 ```
@@ -63,6 +63,18 @@ Every limit sits where a chat message can't reach it, and every rule change need
 - **The agent has its own scoped EVM window.** Its own account opens a window that admits only the vault, a few transactions, no value and about 30 minutes. It relays the parent's signed commands through it.
 - **One tap stops everything.** The parent signs `Freeze`, or revokes the agent's key.
 
+## Parents' phones
+
+Each parent's phone has its own ML-DSA-87 key. The vault keeps the hash of each phone key, and a phone sends its public key with every command, so the vault checks the signature with `pqcVerify` and knows which phone signed.
+
+- The master key is the key the parent's account registered on chain. It stays offline with whoever set PocketQ up, and only it can withdraw money or change the daily allowance.
+- A phone can pause and resume spending, approve or remove shops, give a bonus of up to one day's allowance, add another parent's phone, and remove a phone.
+- Adding a phone takes two signatures: the new key signs a join message to prove it holds the key, and an existing key signs the command.
+- The other parent or the master key removes a lost phone, and its code stops working in the next block.
+- On the phone, the code is locked with a passkey (the WebAuthn PRF extension unlocks an AES-GCM key) or with a PIN (PBKDF2, 600,000 rounds). The set-up link carries the code in the `#fragment`, which browsers never send to a server, and the page wipes it from the address bar.
+- With `NTFY_TOPIC` set, every purchase, refusal and parent change is pushed to that ntfy.sh topic, so the parent's phone gets an alert even with the page closed. The parent page also shows browser notifications while it's open.
+- The demo website has its own phone key (phone 1), so it can't withdraw money or change the allowance either.
+
 ## What PocketQ does
 
 | Feature | What you get |
@@ -81,9 +93,9 @@ What the Post-Quantum AI Agents track asks for, and the testnet transaction that
 | Requirement | How PocketQ meets it | Proof |
 |---|---|---|
 | The agent's own scoped EVM window | The agent's account (`qor179zg…6vg2`) opens a window with `allowedTargets` = the vault, 4 transactions, 1,200 blocks, no value | Opened: [44B8254F…](https://explore.qore.network/tx/44B8254FB95F13DB3B51A6B7DBFE9584ABCCF029C3BF68AF686BB737DBE0ED85). The parent's bonus relayed through it: [FE236744…](https://explore.qore.network/tx/FE236744795915858DFF33B6266E04527D5239B89D01F7E6468838648B55CDBF). A payment to FreeGems through it: refused, "the window does not list 0x9dA2… as an allowed recipient" |
-| Transaction, value, duration and target limits | The window limits transaction count, value, duration and target. The agent's spending rule limits value per transaction and per day | Same window, plus the per-tx refusal [E7AB2783…](https://explore.qore.network/tx/E7AB27832C10AC7D7FAE4455BF5EF91C53E4BE9C9441FCBFAF27D51D525BFE28) |
-| Smart-account spending rules | Linked ed25519 key, `evm` permission only, 0.01 QOR per call, 0.05 QOR per day, `allowed_evm_calls` = vault `buy` and `command` | Rule set: [ACC25165…](https://explore.qore.network/tx/ACC251659851070B2F5DD6AF6C2252385E3C79347F95CF4D5B6E059B9A888A00), renewed: [DDF77F0F…](https://explore.qore.network/tx/DDF77F0FBFECA4A8B2A8A23EE9BEC0FA8B93623CD75351FA951BBEA1AA2F0B16). Off-list call refused: [AC562728…](https://explore.qore.network/tx/AC562728D44ABCC8A884D802261842BFA3CFC8845D6D861448A80461D1BE6E9E) |
-| Authenticated messaging | The parent's commands are ML-DSA-87 signed over a domain-tagged message (chain id, vault, op, shop, amount, nonce) and verified on chain by `pqcVerify` | Signed `AddShop`: [CE7D7B0D…](https://explore.qore.network/tx/CE7D7B0D1232B9FAB5CC5089B9CFB8083BA4698D1D4CDF937B5AAAD740EA9EFD). Forgery refused: [67A28708…](https://explore.qore.network/tx/67A287084D936D417634938C97AE46D5AF569AB34A0BDD9EE4F8CB972EB3EEE3), and through the agent's window: [5942422F…](https://explore.qore.network/tx/5942422F909BA689475E524B787435A99D229B0431BB109D197040DCCD7FFBE3) |
+| Transaction, value, duration and target limits | The window limits transaction count, value, duration and target. The agent's spending rule limits value per transaction and per day | Same window, plus the per-tx refusal on vault v2: [4B88BD0F…](https://explore.qore.network/tx/4B88BD0F0D237EF9132948C97381FEC56B47645B164EA7E0C3A56F7D06512873) |
+| Smart-account spending rules | Linked ed25519 key, `evm` permission only, 0.01 QOR per call, 0.05 QOR per day, `allowed_evm_calls` = vault `buy` and `command` | Rule set for vault v2: [157419FD…](https://explore.qore.network/tx/157419FDDF73D5C2FA43513BBB17CA80AD9B50B8A01A1201B846C947B2EEB14A). A call outside it refused: [9B2802BD…](https://explore.qore.network/tx/9B2802BD0BA1F6A4C816FE16B7AEED9DF3F4D041D3429F8CA1D814CCDD9D801E) |
+| Authenticated messaging | Parent commands are ML-DSA-87 signed over a domain-tagged message (chain id, vault, op, shop, amount, signing key, nonce) and verified on chain by `pqcVerify`, by the master key or a parent's phone key | A phone added with two signatures checked: [588B034F…](https://explore.qore.network/tx/588B034FE5D070F81CC6D947E7BA557E0392FE3CE83D02F405F407B58906CA80). A lost phone removed: [C606024B…](https://explore.qore.network/tx/C606024B6A727E6F86A0A4A75E678FBDB8D9CA4AAE736823BDBE87D2BCEC0733). Forgery refused: [9D2BA690…](https://explore.qore.network/tx/9D2BA690CBC547FC9649487B96B9C04067B7065B6B75838CF924BD9450499005). A phone refused a withdrawal: [2FF72794…](https://explore.qore.network/tx/2FF72794198244062451D777F25D81C87314E23BD45EDAA00032D9F1573FFD1D) |
 | Real on-chain actions | Purchases, refusals and parent commands are all testnet transactions | [All testnet transactions](docs/PROOF.md) |
 
 ## Judging criteria, mapped to evidence
@@ -153,6 +165,7 @@ flowchart TB
 | Every purchase, refusal, signed command and window in this README is a QoreChain testnet transaction | Testnet only. The PQC precompiles are not on mainnet yet, and test QOR has no value |
 | The vault's state on the website and in `status` is read live from the chain | The shops are plain addresses standing in for real merchants |
 | The agent is a real LLM (Qwen) calling real tools | `--parent` mode on the website keeps the parent's key on the same machine as the agent; it's for demos |
+| A parent's phone signs in its own browser; the server only relays the signature | The demo website's buttons are signed on the server with its own phone key (phone 1). The vault never lets that key withdraw or change the allowance, and the server also refuses approving FreeGems or adding and removing phones |
 | The attacks in [Security testing](#security-testing) were run, not just described | The model's own refusals are a convenience, not a security control |
 
 ## Security testing
@@ -189,7 +202,11 @@ We tried to break it ourselves, on the testnet, on a local chain and through the
 | Whoever runs the agent's machine | The agent side loads only `agent.env`; the parent's mnemonic stays in `parent.env` on the parent's own device | checked with `parent.env` hidden |
 | A malicious RPC | The parent's signed bytes are built locally; only the nonce comes from the RPC, and a wrong nonce makes the signature useless | local bytes match the deployed contract |
 | A chat that burns the agent's fees | Normal mode dry-runs vault calls for free, refuses 0 QOR buys, and allows 3 chain actions per message | `test/chat.test.mjs` |
-| Another website driving the local server | Localhost only, `Host` and `Origin` checks, JSON only, 4 KB body limit | checked with crafted requests |
+| Another website driving the local server | Localhost only, `Host` and `Origin` checks, JSON only, 8 KB body limit (16 KB for a signed command) | checked with crafted requests |
+| A visitor misusing the demo parent | The demo website has its own phone key, which the vault never lets withdraw or change the allowance (`MasterKeyOnly`). The server also refuses approving FreeGems and adding or removing phones, and anyone can undo a pause | `test/PocketVault.ts`, testnet dry runs |
+| A lost or stolen phone | Another parent, or the master key, signs `RemovePhone`; the vault stops accepting that key at once (`UnknownKey`) | `test/PocketVault.ts`, testnet |
+| Adding a phone key nobody controls | `AddPhone` needs the new key's own signature over a join message (`BadPhone`) | `test/PocketVault.ts` |
+| A stranger's key on the parent page | Each relayed command is dry-run first, so the vault refuses a key it doesn't know before any fee is paid (`UnknownKey`) | checked on the testnet with a random key |
 
 Accepted limits: an approved shop is trusted to deliver. The agent can spend the daily allowance at approved shops without asking each time, which is the point of an allowance. It can still move up to 0.01 QOR per call and 0.05 QOR per day of the parent's own money to any address, because the chain requires a value cap above zero on an `evm` key. On Windows, `chmod 600` on the key files has no effect, so they rely on the user account.
 
@@ -220,8 +237,13 @@ node pocketq.mjs status
 
 **The chat** needs an OpenAI-compatible API with tool calling. Copy `.env.example` to `.env` and set `LLM_API_KEY`, `LLM_MODEL` and `LLM_BASE_URL` (OpenAI, Alibaba Qwen and OpenRouter examples are in the file).
 
+The parent page (`web/parent.html`) is the parent's side, built for a phone. `node pocketq.mjs add-phone "Parent's phone"` adds a phone key with the master key and saves that phone's code, with a one-time set-up link, to `~/.config/pocketq/phones/`. Open the link once on the phone and lock it there. From then on, that phone can add the other parent's phone itself. For the public site's demo parent, run `add-phone "Demo website"` and put that code in Vercel as `PARENT_SIGN_KEY`. Set `NTFY_TOPIC` for alerts.
+
 ```sh
-npm run web                   # website: chat, live vault, guided demo
+node pocketq.mjs add-phone "Parent's phone"   # a phone key; its code and set-up link go to ~/.config/pocketq/phones/
+node pocketq.mjs phones                         # the vault's phone keys
+node pocketq.mjs remove-phone 3                 # switch a lost phone off with the master key
+npm run web                   # website: chat, live vault, guided demo, parent page at /parent.html
 node server.mjs --parent      # same, and the parent's buttons sign with parent.env (demo only)
 node chat.mjs                 # terminal chat as the kid
 node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
@@ -232,7 +254,10 @@ node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 - Testnet only. QoreChain's PQC precompiles are active on testnet and need a governance upgrade for mainnet.
 - The agent's scoped window lasts about 30 minutes and 4 transactions. When it's closed, the parent's commands are relayed through the agent's linked key instead.
 - The daily allowance resets at 00:00 UTC.
-- On the live app every visitor shares the agent's fees, so the chat pauses when its account drops below 1 QOR, and the daily allowance is 2 QOR. The parent's key is never online there: the parent's buttons show the command they would run on her own device.
+- On the live app every visitor shares the agent's fees, so the chat and the parent buttons stop when its account drops below 1 QOR (Resume keeps a small reserve). The daily allowance is 2 QOR.
+- The vault's history isn't shown: the testnet RPC doesn't return the vault's events, so the website's activity list covers only the current visit. Alerts cover the rest.
+- On the demo, the ntfy topic is shown on the parent page, so anyone can read the alerts. A real family would keep the topic private or use an ntfy access token.
+- Someone who copies the browser's storage can guess a PIN offline; a passkey is stronger.
 - Every agent action costs the agent's account a fee, refusals included. Normal mode dry-runs vault calls first; jailbroken mode doesn't, on purpose.
 - The testnet RPC was briefly unreachable several times during development. The website then shows "testnet not responding" and retries every 20 seconds.
 

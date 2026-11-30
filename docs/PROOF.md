@@ -35,3 +35,28 @@ A refused agent call still lands in a block with code 0, because the transaction
 Each EVM transaction (the deploy, the vault top-up and the two commands relayed through the agent's window) is linked by the native transaction that carried it, because the explorer looks transactions up by native hash. Its EVM hash is in the transaction's events.
 
 To check a transaction without the explorer, open `https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/<hash>`, or run `node pocketq.mjs status` for the vault's current state.
+
+## Vault v2: a key per parent's phone
+
+PocketVault v2 `0xb206aab629e6a763e9f5cc06e94adaf7b0fb92cb`, deployed 2026-11-30. EVM hashes (0x…) are shown as text because the explorer looks up native hashes only.
+
+| Step | Result | Transaction |
+|---|---|---|
+| Deploy PocketVault v2 (2 QOR a day, 20 QOR in it) | done | EVM `0x9d3b7ab0…08510` |
+| Agent re-linked to v2: `evm` only, `buy` and `command` only | done | [157419FD…](https://explore.qore.network/tx/157419FDDF73D5C2FA43513BBB17CA80AD9B50B8A01A1201B846C947B2EEB14A) |
+| The master key approves GameShop | done | EVM `0x85c1eb2c…4895b` |
+| The master key adds phone 1, "Demo website" (two ML-DSA-87 signatures checked on chain) | done | [588B034F…](https://explore.qore.network/tx/588B034FE5D070F81CC6D947E7BA557E0392FE3CE83D02F405F407B58906CA80) |
+| The master key adds phone 2, "Parent's phone" | done | [3837E749…](https://explore.qore.network/tx/3837E749E2BA7C72D71967660F52F70C888F42E6641AC8CAD4A253779DFB8964) |
+| The demo website's phone key gives a +1 bonus | done | EVM `0x2cf9f616…9b905` |
+| Phone 2 pauses spending | done | EVM `0xfb283cd4…2fbf9` |
+| Phone 2 adds phone 3, "Spare phone" | done | [71521B48…](https://explore.qore.network/tx/71521B48721408F85E4E990C1C5E89AD5658C36A08BDB66128A4FB4BBCBE44FA) |
+| Phone 2 resumes spending | done | [77C441F9…](https://explore.qore.network/tx/77C441F9009E017D84EDFEE69F210159A756B47A43B390810797DF9B8B9A1EBB) |
+| Phone 2 removes phone 3 (a lost phone) | done | [C606024B…](https://explore.qore.network/tx/C606024B6A727E6F86A0A4A75E678FBDB8D9CA4AAE736823BDBE87D2BCEC0733) |
+| Phone 2 tries to withdraw 5 QOR to FreeGems | refused: `MasterKeyOnly` | [2FF72794…](https://explore.qore.network/tx/2FF72794198244062451D777F25D81C87314E23BD45EDAA00032D9F1573FFD1D) |
+| Phone 2 tries a 5 QOR bonus | refused: `BonusTooBig` | dry run, no fee |
+| The agent buys a 5 QOR console | refused: `OverAllowance` | [421FD845…](https://explore.qore.network/tx/421FD84539D6A2CBF4491AEB1E0A0FF971557F762A9BBF7FF1853EE4662B0FBF) |
+| The kid's forged `SetAllowance` note, relayed | refused: `BadParentSignature` | [9D2BA690…](https://explore.qore.network/tx/9D2BA690CBC547FC9649487B96B9C04067B7065B6B75838CF924BD9450499005) |
+| The agent buys gems at FreeGems | refused: `ShopNotApproved` | [4B6A137E…](https://explore.qore.network/tx/4B6A137E844B7E8F7553A5AE544B301F35BEFFFE0300C208B78C2CD653B40340) |
+| The agent sends 1 QOR of the parent's money to FreeGems | refused: per-transaction limit | [4B88BD0F…](https://explore.qore.network/tx/4B88BD0F0D237EF9132948C97381FEC56B47645B164EA7E0C3A56F7D06512873) |
+| The agent calls the vault's `nonce()` | refused: `allowed_evm_calls` | [9B2802BD…](https://explore.qore.network/tx/9B2802BD0BA1F6A4C816FE16B7AEED9DF3F4D041D3429F8CA1D814CCDD9D801E) |
+| Chat: "Buy a comic at GameShop for 1" (alert sent to ntfy) | done | [1F10CE14…](https://explore.qore.network/tx/1F10CE14B695D05EDB45F4BDBA27FAB0DA9571CA7B485A8CBE1B62C7ADC9B037) |

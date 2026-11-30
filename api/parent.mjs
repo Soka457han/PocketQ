@@ -1,5 +1,5 @@
-// Vercel function: POST /api/parent. The parent's key is never on the public site, so this always
-// answers with the command she would run on her own device.
+// Vercel function: POST /api/parent. With PARENT_SIGN_KEY set it is the demo parent (a short safe list of
+// commands, see api.mjs); without it, it says where the real parent signs (web/parent.html).
 import { handleParent, json, sameOriginPost, errText } from "../dist/api.bundle.mjs"; // built by `npm run bundle` (see vercel.json)
 
 export default async function handler(req, res) {

@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 interface IVault {
     function buy(address payable shop, uint256 amount, string calldata item) external;
-    function command(uint8 op, address shop, uint256 amount, bytes calldata sig) external;
+    function command(uint8 op, address shop, uint256 amount, uint256 keyId, bytes calldata pubkey, bytes calldata sig, bytes calldata data) external;
 }
 
 /// Test-only attacker: an approved shop that tries to re-enter the vault when paid,

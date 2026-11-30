@@ -16,6 +16,9 @@
 //   node pocketq.mjs link [hours]                   parent links the agent key (evm only, vault calls only, tiny cap)
 //   node pocketq.mjs sign <op> [shop|0x] [QOR]      parent signs a command offline -> commands/*.json
 //   node pocketq.mjs forge <op> [shop|0x] [QOR]     same, signed by a random key (the kid's forgery)
+//   node pocketq.mjs add-phone <name>               master key adds a phone key (a parent's phone, or "Demo website")
+//   node pocketq.mjs remove-phone <id>              master key switches a lost phone's key off
+//   node pocketq.mjs phones                         the vault's phone keys
 //   node pocketq.mjs agent-window open|status       the agent's own scoped EVM window (vault only)
 //   node pocketq.mjs relay <file>                   the agent relays a signed command (through its window if open)
 //   node pocketq.mjs buy <shop> <QOR> <item>        the agent buys something
@@ -30,7 +33,7 @@ import { StargateClient } from "@cosmjs/stargate";
 import { ed25519 } from "@noble/curves/ed25519";
 import {
   createPublicClient, createWalletClient, defineChain, http, encodeFunctionData, decodeErrorResult,
-  formatEther, parseEther, toHex, toFunctionSelector, encodePacked,
+  formatEther, parseEther, toHex, toFunctionSelector, encodePacked, keccak256, encodeAbiParameters,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
@@ -47,6 +50,7 @@ const REST = process.env.QORE_REST ?? "https://api-testnet.qore.host";
 const RPC = process.env.QORE_RPC ?? "https://rpc-testnet.qore.host";
 const EVM_RPC = process.env.QORE_EVM_RPC ?? "https://evm-testnet.qore.host";
 const EXPLORER = "https://explore.qore.network/tx/";
+const SITE = process.env.POCKETQ_SITE ?? "https://pocketq-two.vercel.app";
 const DIR = process.env.POCKETQ_DIR ?? join(homedir(), ".config", "pocketq");
 // Two files: the parent key lives apart from everything the agent process needs.
 const PARENT_ENV = join(DIR, "parent.env");
@@ -56,7 +60,7 @@ const HERE = new URL(".", import.meta.url);
 export const ROOT = HERE.pathname.endsWith("/dist/") ? new URL("..", HERE) : HERE;
 const DEPLOY = new URL("deployments.json", ROOT);
 const SHOPS = new URL("shops.json", ROOT);
-export const OPS = ["AddShop", "RemoveShop", "SetAllowance", "Bonus", "Freeze", "Unfreeze", "Withdraw"];
+export const OPS = ["AddShop", "RemoveShop", "SetAllowance", "Bonus", "Freeze", "Unfreeze", "Withdraw", "AddPhone", "RemovePhone"];
 
 const diana = defineChain({
   id: 9800, name: "QoreChain diana testnet",
@@ -234,30 +238,46 @@ async function relayViaWindow(data, preflight) {
 }
 
 export async function relay(cmd, opts = {}) {
-  const data = encodeFunctionData({ abi: abi(), functionName: "command", args: [OPS.indexOf(cmd.op), cmd.target, BigInt(cmd.amount), cmd.signature] });
+  // keyId 0 is the master key (its public key is read on chain); a phone key sends its public key along.
+  // Command files from before v2 carry no keyId, data or pubkey, so they relay as master-key commands.
+  const data = encodeFunctionData({ abi: abi(), functionName: "command", args: [
+    OPS.indexOf(cmd.op), cmd.target, BigInt(cmd.amount), BigInt(cmd.keyId ?? 0), cmd.pubkey ?? "0x", cmd.signature, cmd.data ?? "0x"] });
+  // AddPhone verifies two ML-DSA-87 signatures and carries two keys: more gas than the agent's window allows.
+  const big = cmd.op === "AddPhone";
   // Prefer the agent's own scoped window; without one, relay through the linked key on the parent's account.
-  const w = await agentWindow().catch(() => null);
-  if (w?.found && w.live && Number(w.remainingTxs) > 0) return relayViaWindow(data, opts.preflight);
-  return { ...(await agentEvm({ to: vaultAddress(), data, gasLimit: 1_200_000, label: `relay ${cmd.op}`, ...opts })), via: "linked key" };
+  const w = big ? null : await agentWindow().catch(() => null);
+  if (w?.found && w.live && Number(w.remainingTxs) > 0) {
+    const r = await relayViaWindow(data, opts.preflight);
+    // A phone command carries its 2.6 KB public key; when the window's fee budget can't admit it, use the linked key.
+    if (r.ok || !/authorisation window/.test(String(r.reason))) return r;
+  }
+  return { ...(await agentEvm({ to: vaultAddress(), data, gasLimit: big ? 3_000_000 : 1_200_000, label: `relay ${cmd.op}`, ...opts })), via: "linked key" };
 }
 
+const ZERO = "0x0000000000000000000000000000000000000000";
 /** PocketVault.commandMessage, computed off chain. */
-export const commandMessage = (vault, op, target, amount, nonce) => encodePacked(
-  ["string", "uint256", "address", "uint8", "address", "uint256", "uint256"],
-  ["PocketQ:command:v1", BigInt(diana.id), vault, op, target, amount, nonce]);
+export const commandMessage = (vault, op, target, amount, keyId, dataHash, nonce) => encodePacked(
+  ["string", "uint256", "address", "uint8", "address", "uint256", "uint256", "bytes32", "uint256"],
+  ["PocketQ:command:v2", BigInt(diana.id), vault, op, target, amount, BigInt(keyId), dataHash, nonce]);
+/** PocketVault.joinMessage: what a new phone key signs to prove it holds the key. */
+export const joinMessage = (vault, keyHash, nonce) => encodePacked(
+  ["string", "uint256", "address", "bytes32", "uint256"], ["PocketQ:join:v2", BigInt(diana.id), vault, keyHash, nonce]);
+const vaultNonce = () => pub.readContract({ address: vaultAddress(), abi: abi(), functionName: "nonce" });
 
-/** Sign a command with an ML-DSA-87 secret key. */
-async function signCommand(secretKey, op, target, qor, forged) {
+/** Sign a command with an ML-DSA-87 secret key: the master key (keyId 0) or a phone key (keyId, pubkey). */
+async function signCommand(secretKey, op, target, qor, forged, save = true, { keyId = 0, pubkey = "0x", data = "0x", nonce } = {}) {
   if (!OPS.includes(op)) throw new Error(`op must be one of ${OPS.join(", ")}`);
   const vault = vaultAddress();
-  const to = target ? resolveShop(target) : "0x0000000000000000000000000000000000000000";
-  const amount = parseEther(String(qor ?? 0));
-  const nonce = await pub.readContract({ address: vault, abi: abi(), functionName: "nonce" });
+  const to = target ? resolveShop(target) : ZERO;
+  // RemovePhone names the phone in `amount` as a plain id, not as QOR.
+  const amount = op === "RemovePhone" ? BigInt(qor) : parseEther(String(qor ?? 0));
+  nonce ??= await vaultNonce();
   // Build the signed bytes locally (mirrors PocketVault.commandMessage) so a lying RPC can't choose what the
   // parent signs. Only the nonce comes from the RPC, and a wrong nonce just makes the signature useless.
-  const message = commandMessage(vault, OPS.indexOf(op), to, amount, nonce);
+  const message = commandMessage(vault, OPS.indexOf(op), to, amount, keyId, keccak256(data), nonce);
   const signature = toHex(pqcSign(secretKey, Buffer.from(message.slice(2), "hex")));
-  const cmd = { op, target: to, amount: amount.toString(), nonce: nonce.toString(), signature, signedBy: forged ? "random ML-DSA-87 key (forgery)" : "parent" };
+  const cmd = { op, target: to, amount: amount.toString(), nonce: nonce.toString(), keyId: String(keyId), pubkey, data, signature, signedBy: forged ? "random ML-DSA-87 key (forgery)" : keyId ? `phone ${keyId}` : "master key" };
+  if (!save) return { cmd };
   mkdirSync(new URL("commands/", ROOT), { recursive: true });
   const file = new URL(`commands/${nonce}-${op}${forged ? "-forged" : ""}.json`, ROOT);
   writeFileSync(file, JSON.stringify(cmd, null, 2));
@@ -282,7 +302,14 @@ export async function vaultStatus() {
   return {
     vault, balance: formatEther(balance), dailyAllowance: formatEther(daily), bonusToday: formatEther(bonusToday),
     leftToday: formatEther(left), spentToday: formatEther(daily + bonusToday - left), frozen, nonce: String(nonce), approved,
+    phones: await phoneList(),
   };
+}
+
+/** The vault's phone keys: id, name, active, and a short fingerprint of the key (as the parent page shows it). */
+export async function phoneList() {
+  const [names, hashes, active] = await pub.readContract({ address: vaultAddress(), abi: abi(), functionName: "phoneList" });
+  return names.map((name, i) => ({ id: i + 1, name, fp: hashes[i].slice(2, 10), active: active[i] }));
 }
 
 /** The rules the chain holds for the vault owner's account and its linked keys. Read-only, needs no keys. */
@@ -297,6 +324,38 @@ export async function chainRules() {
       return { label: a.label, scheme: a.scheme, permissions: a.permissions, expires: exp.toISOString(), state: a.revoked ? "revoked" : exp < new Date() ? "expired" : "active" };
     }),
   };
+}
+
+/** The ML-DSA-87 keypair for a phone's 32-byte seed (hex), as `add-phone` saves it. */
+export function keyFromSeed(seedHex) {
+  const h = String(seedHex ?? "").trim().replace(/^0x/, "");
+  if (!/^[0-9a-fA-F]{64}$/.test(h)) throw new Error("a phone key must be 64 hex characters");
+  return generatePqcKeypair(Uint8Array.from(Buffer.from(h, "hex")));
+}
+
+/** Which phone a key belongs to: its active phone id, or 0 when the vault doesn't know it. */
+export async function phoneIdFor(publicKey) {
+  const fp = keccak256(publicKey).slice(2, 10);
+  return (await phoneList()).find((p) => p.active && p.fp === fp)?.id ?? 0;
+}
+
+/** Sign a command with a phone key (the website's demo parent) without saving a file, then relay it. */
+export async function signAndRelay(keys, op, target, qor) {
+  const keyId = await phoneIdFor(keys.publicKey);
+  if (!keyId) return { ok: false, reason: "UnknownKey: this phone key isn't on the vault" };
+  const { cmd } = await signCommand(keys.secretKey, op, target, qor, false, false, { keyId, pubkey: toHex(keys.publicKey) });
+  return relay(cmd, { preflight: true });
+}
+
+/** AddPhone: a new phone key proves it holds its key (join message), then `signer` signs the command over it. */
+export async function addPhoneCommand(name, signer, { keyId = 0, pubkey = "0x" } = {}) {
+  if (!name || Buffer.byteLength(name) > 32) throw new Error("a phone name is 1 to 32 bytes");
+  const seed = randomBytes(32), kp = generatePqcKeypair(seed), vault = vaultAddress(), nonce = await vaultNonce();
+  const join = joinMessage(vault, keccak256(kp.publicKey), nonce);
+  const newSig = pqcSign(kp.secretKey, Buffer.from(join.slice(2), "hex"));
+  const data = encodeAbiParameters([{ type: "bytes" }, { type: "string" }, { type: "bytes" }], [toHex(kp.publicKey), name, toHex(newSig)]);
+  const { cmd } = await signCommand(signer, "AddPhone", ZERO, 0, false, false, { keyId, pubkey, data, nonce });
+  return { cmd, seed: seed.toString("hex"), fp: keccak256(kp.publicKey).slice(2, 10) };
 }
 
 /** The parent signs a command with the ML-DSA-87 key in parent.env and the agent relays it. Needs parent.env. */
@@ -386,7 +445,7 @@ const cmds = {
     const wallet = createWalletClient({ account: privateKeyToAccount(p.privateKey), chain: diana, transport: http() });
     const { abi: a, bytecode } = artifact();
     let hash;
-    try { hash = await wallet.deployContract({ abi: a, bytecode, args: [p.evm, p.evm, parseEther(daily)], value: parseEther(fund), gas: 3_000_000n }); }
+    try { hash = await wallet.deployContract({ abi: a, bytecode, args: [p.evm, p.evm, parseEther(daily)], value: parseEther(fund), gas: 5_000_000n }); }
     catch (e) { throw new Error(`${e?.walk?.((c) => c?.details)?.details ?? e?.shortMessage ?? e}
   hint: open a window first ("node pocketq.mjs window open") and check the parent has ${fund} QOR plus fees`); }
     const r = await pub.waitForTransactionReceipt({ hash });
@@ -434,6 +493,25 @@ const cmds = {
   async sign(op, target, qor) {
     const { cmd, file } = await signCommand((await parent()).pqc.secretKey, op, target, qor, false);
     console.log(`parent signed ${cmd.op} #${cmd.nonce} with ML-DSA-87 (${(cmd.signature.length - 2) / 2} bytes) -> ${file}`);
+  },
+  // The master key adds a phone key. The phone's 32-byte seed is saved to a file (never printed), with a
+  // one-time link that sets the phone up: the seed rides in the link's #fragment, which browsers never send.
+  async "add-phone"(...words) {
+    const name = words.join(" ");
+    const { cmd, seed, fp } = await addPhoneCommand(name, (await parent()).pqc.secretKey);
+    const r = show(await relay(cmd), `add phone "${name}"`);
+    if (!r.ok) return;
+    const id = (await phoneList()).find((x) => x.fp === fp)?.id;
+    mkdirSync(join(DIR, "phones"), { recursive: true, mode: 0o700 });
+    const file = join(DIR, "phones", `${id}-${name.replace(/[^\w-]+/g, "_")}.key`);
+    writeFileSync(file, `${seed}\n# phone ${id} "${name}". Set-up link (open once on that phone):\n# ${SITE}/parent.html#code=${seed}\n`, { mode: 0o600 });
+    console.log(`  phone ${id} "${name}" (key ${fp}): its code and set-up link are in ${file}`);
+  },
+  async "remove-phone"(id) {
+    show(await relay((await signCommand((await parent()).pqc.secretKey, "RemovePhone", null, String(id), false, false)).cmd), `remove phone ${id}`);
+  },
+  async phones() {
+    for (const x of await phoneList()) console.log(`  ${x.id}  ${x.active ? "active " : "removed"}  ${x.fp}  ${x.name}`);
   },
   async forge(op, target, qor) {
     const { cmd, file } = await signCommand(generatePqcKeypair().secretKey, op, target, qor, true);

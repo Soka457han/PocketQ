@@ -6,3 +6,4 @@ types/
 *.env
 state/
 dist/
+web/parent.js
