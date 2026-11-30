@@ -14,21 +14,22 @@ PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys
 | **Run it locally** | `npm run web`, then open http://localhost:5173 ([what you get without keys](#try-it-in-two-minutes)) |
 | **What it can't do yet** | [Testnet only, stand-in shops, one child per vault, and more](#what-it-cant-do-yet) |
 | **Vault** | PocketVault v2 `0xb206aab629e6a763e9f5cc06e94adaf7b0fb92cb` on qorechain-diana, with a key per parent's phone. The first proof runs used v1, `0x1b6bb5b68447b5320fe647f27519777440659012` (see [docs/PROOF.md](docs/PROOF.md)) |
-| **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
-| **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
+| **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) · `npm run proof` re-checks every one on chain |
+| **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers. A refused agent call shows as a success (code 0); the refusal is in its events, as `abstractaccount_execution_failed` or `ethereumTxFailed` ([why](docs/PROOF.md)) |
 | **Tests** | 35 in all, `npm test`: 23 contract tests (6 of them attacks, 5 for phone keys), 5 agent checks, 6 checks that the parent page signs exactly like the SDK, and an ABI check |
 
 ## Try it in two minutes
 
 The fastest way is the [demo video](https://youtu.be/Zga7-OI5FFw), or the [live app](https://pocketq-two.vercel.app): press **Play demo** or chat as the kid. Every purchase and refusal there is a real testnet transaction.
 
-To check the code itself you need no tokens, wallet or keys, only Node.js 22 or newer.
+To check the code itself you need no tokens, wallet or keys, only Node.js 22.12 or newer (we test on 24; older versions fail to load the SDK's dependencies with `ERR_REQUIRE_ESM`, and npm may warn that `package.json` asks for 24).
 
 ```sh
 git clone https://github.com/Soka457han/PocketQ.git && cd PocketQ
 npm install
 npm test                  # compiles the contract, runs all 35 tests locally
 node pocketq.mjs status   # reads the live vault and the agent's on-chain rules
+npm run proof             # checks every transaction in docs/PROOF.md against the testnet
 npm run web               # the website, read-only without keys: http://localhost:5173
 ```
 
@@ -273,7 +274,7 @@ node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 
 ## Built with
 
-Solidity 0.8.28 · Hardhat 3 · Node.js 22 · `@qorechain/sdk` and `@qorechain/evm` 0.14 · viem · CosmJS · `@noble/curves` · `@noble/post-quantum` (ML-DSA-87 in the parent's browser) · WebAuthn passkeys · ntfy · Qwen through an OpenAI-compatible API · plain HTML, CSS and JavaScript for the website, with no framework.
+Solidity 0.8.28 · Hardhat 3 · Node.js 24 · `@qorechain/sdk` and `@qorechain/evm` 0.14 · viem · CosmJS · `@noble/curves` · `@noble/post-quantum` (ML-DSA-87 in the parent's browser) · WebAuthn passkeys · ntfy · Qwen through an OpenAI-compatible API · plain HTML, CSS and JavaScript for the website, with no framework.
 
 How AI was used to build PocketQ is in [AI_USAGE.md](AI_USAGE.md).
 

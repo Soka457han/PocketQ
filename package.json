@@ -9,7 +9,8 @@
     "build": "hardhat build",
     "test": "hardhat test",
     "web": "npm run bundle && node server.mjs",
-    "bundle": "esbuild api.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/api.bundle.mjs --log-level=warning --banner:js=\"import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);\" && esbuild parent-page.mjs --bundle --format=esm --minify --target=es2022 --outfile=web/parent.js --log-level=warning"
+    "bundle": "esbuild api.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/api.bundle.mjs --log-level=warning --banner:js=\"import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);\" && esbuild parent-page.mjs --bundle --format=esm --minify --target=es2022 --outfile=web/parent.js --log-level=warning",
+    "proof": "node scripts/check-proof.mjs"
   },
   "dependencies": {
     "@cosmjs/stargate": "^0.39.0",
