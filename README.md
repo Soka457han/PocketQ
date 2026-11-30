@@ -2,16 +2,17 @@
 
 **My kid tried to jailbreak my AI. The chain said no.**
 
-PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys things from shops the parent approved, up to today's allowance. The rules sit in a vault contract on QoreChain, and only the parent's post-quantum ML-DSA-87 key can change them. The agent can be talked into anything, and it still can't spend outside them.
+[![Built on QoreChain](https://build.qorechain.io/badge/pocketq.svg)](https://build.qorechain.io/p/pocketq)
 
-**Build Before Q-Day** · Post-Quantum AI Agents · solo entry · QoreChain `qorechain-diana` testnet, test tokens only.
+PocketQ is an AI pocket-money agent for kids. A child chats with it, and it buys things from shops the parent approved, up to today's allowance. The rules sit in a vault contract on QoreChain, and only the parent's post-quantum ML-DSA-87 key can change them. The agent can be talked into anything, and it still can't spend outside them.
 
 | | |
 |---|---|
 | **Project page** | [build.qorechain.io/p/pocketq](https://build.qorechain.io/p/pocketq) |
 | **Demo video** | **[youtu.be/Zga7-OI5FFw](https://youtu.be/Zga7-OI5FFw)** |
 | **Live app** | **[pocketq-two.vercel.app](https://pocketq-two.vercel.app)**: the kid's chat with the real agent, the parent's vault read live from the testnet, and buttons that work: you press them as the demo parent. The real parent signs on [their own phone](https://pocketq-two.vercel.app/parent.html) |
-| **Run it locally** | `npm run web`, then open http://localhost:5173 |
+| **Run it locally** | `npm run web`, then open http://localhost:5173 ([what you get without keys](#try-it-in-two-minutes)) |
+| **What it can't do yet** | [Testnet only, stand-in shops, one child per vault, and more](#what-it-cant-do-yet) |
 | **Vault** | PocketVault v2 `0xb206aab629e6a763e9f5cc06e94adaf7b0fb92cb` on qorechain-diana, with a key per parent's phone. The first proof runs used v1, `0x1b6bb5b68447b5320fe647f27519777440659012` (see [docs/PROOF.md](docs/PROOF.md)) |
 | **Proof** | [Track requirements](#track-requirements-mapped-to-transactions) · [all testnet transactions](docs/PROOF.md) · [attacks we tried](#security-testing) |
 | **Explorer** | Links open [explore.qore.network](https://explore.qore.network) on mainnet: press **Testnet** at the top once and it remembers |
@@ -137,7 +138,7 @@ flowchart LR
 
 - **Purchase (1 to 3):** the agent calls `buy` through its linked key, and the vault pays an approved shop within today's allowance or reverts.
 - **Rule change (A to B):** a parent's phone, or the offline master key in `parent.env`, signs an ML-DSA-87 command; anyone may relay it, and the vault checks it with `pqcVerify`. The agent never holds a parent key.
-- **The website** listens on localhost only and answers only its own pages. The parent page signs in the browser and sends only the signature. Purchases, refusals and rule changes go to the parents' phones through ntfy.
+- **The website** runs on Vercel, or locally on localhost only, and answers only its own pages. The parent page signs in the browser and sends only the signature. Purchases, refusals and rule changes go to the parents' phones through ntfy.
 
 ## Built on QoreChain
 
@@ -145,8 +146,8 @@ flowchart LR
 |---|---|
 | Hybrid ML-DSA-87 transactions | The parent's and the agent's native transactions are signed with both keys |
 | PQC key registration with proof of possession | The parent and the agent's account register their ML-DSA-87 keys |
-| `pqcVerify` precompile (`0x…0a01`) | The vault verifies every parent command on chain |
-| `pqcKeyStatus` precompile (`0x…0a02`) | The vault reads the parent's registered key and refuses it unless possession is proven |
+| `pqcVerify` precompile (`0x…0a01`) | The vault verifies every parent command on chain ([`command`](https://github.com/Soka457han/PocketQ/blob/main/contracts/PocketVault.sol#L156-L158), and a new phone's join proof in [`AddPhone`](https://github.com/Soka457han/PocketQ/blob/main/contracts/PocketVault.sol#L187)) |
+| `pqcKeyStatus` precompile (`0x…0a02`) | The vault reads the parent's registered key and refuses it unless possession is proven ([`PocketVault.sol`](https://github.com/Soka457han/PocketQ/blob/main/contracts/PocketVault.sol#L143)) |
 | Scoped EVM windows (`allowedTargets`) | The agent's own window and the parent's window both admit only the vault |
 | Smart-account authenticators | The agent's ed25519 key is linked to the parent's account with the `evm` permission |
 | Spending rules and `allowed_evm_calls` | Per-transaction and daily caps, and a list of the two vault functions the agent may call |
@@ -246,16 +247,28 @@ node chat.mjs                 # terminal chat as the kid
 node chat.mjs --jailbroken    # the agent obeys the kid; the chain doesn't
 ```
 
-## Limits
+## What it can't do yet
 
-- Testnet only. QoreChain's PQC precompiles are active on testnet and need a governance upgrade for mainnet.
-- The agent's scoped window lasts about 30 minutes and 4 transactions. When it's closed, the parent's commands are relayed through the agent's linked key instead.
-- The daily allowance resets at 00:00 UTC.
-- On the live app every visitor shares the agent's fees, so the chat and the parent buttons stop when its account drops below 1 QOR (Resume keeps a small reserve). The daily allowance is 2 QOR.
-- The vault's history isn't shown: the testnet RPC doesn't return the vault's events, so the website's activity list covers only the current visit. Alerts cover the rest.
-- On the demo, the ntfy topic is shown on the parent page, so anyone can read the alerts. A real family would keep the topic private or use an ntfy access token.
-- Someone who copies the browser's storage can guess a PIN offline; a passkey is stronger.
-- Every agent action costs the agent's account a fee, refusals included. Normal mode dry-runs vault calls first; jailbroken mode doesn't, on purpose.
+**Money and shops**
+- It runs on the testnet only, with test QOR that has no value. QoreChain's PQC precompiles need a governance upgrade before they work on mainnet.
+- The shops are plain addresses standing in for real merchants. There are no real products, deliveries or refunds, and an approved shop is trusted to deliver.
+- It pays in QOR only, with no stablecoin or card.
+- A vault serves one child with one daily allowance. There are no per-shop or per-item limits, and the parent can't ask to approve each purchase. The allowance resets at 00:00 UTC.
+
+**Parents**
+- The phone page is a web page with its own ML-DSA-87 key in the browser. There is no app, and it doesn't use the QoreX wallet yet.
+- Someone who copies the browser's storage can guess a PIN offline. A passkey is stronger.
+- Alerts use a public ntfy topic, shown on the demo's parent page, so anyone can read them. A real family would keep the topic private or use an ntfy access token.
+- There's no purchase history. The testnet RPC doesn't return the vault's events, so the website's activity list covers only the current visit, and the alerts cover the rest.
+
+**The agent**
+- The agent can't renew its own access. The parent re-links its key at least every 30 days (the chain's rule), and its scoped window lasts about 30 minutes and 4 transactions. When the window is closed, the parent's commands go through the agent's linked key instead.
+- It can still move up to 0.01 QOR per call and 0.05 QOR per day of the parent's own money to any address, because the chain requires a value cap above zero on an `evm` key.
+- The model's own refusals are a convenience, not a security control. With jailbroken mode on, it does whatever the kid asks, and only the chain stops it.
+- Every agent action costs its account a fee, refusals included. Normal mode dry-runs vault calls first for free; jailbroken mode doesn't, on purpose.
+
+**The live demo**
+- Every visitor shares one vault and the agent's fees. The chat and the parent's buttons stop when the agent's account drops below 1 QOR (Resume keeps a small reserve).
 - The testnet RPC was briefly unreachable several times during development. The website then shows "testnet not responding" and retries every 20 seconds.
 
 ## Built with
